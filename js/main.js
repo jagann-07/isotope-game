@@ -15,6 +15,7 @@
     frictionMode: "high",
     integrity: 100,
     failed: false,
+    coreStage: 0,
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
@@ -134,8 +135,26 @@
     return Math.min(max, Math.max(min, val));
   }
 
+  const CORE_STAGES = [
+    { targetVoltage: 53.2, tolerance: 1.0, requiredFriction: "zero", label: "Stage 1/3: Neutron Ignition" },
+    { targetVoltage: 24.5, tolerance: 0.9, requiredFriction: "high", label: "Stage 2/3: Harmonic Damping" },
+    { targetVoltage: 78.8, tolerance: 0.7, requiredFriction: "zero", label: "Stage 3/3: Core Equilibrium" }
+  ];
+
   function getCurrentLevel() {
-    return state.levels[state.currentLevelIndex];
+    const base = state.levels[state.currentLevelIndex];
+    if (!base) return null;
+    if (base.id === 5) {
+      const stage = CORE_STAGES[state.coreStage] || CORE_STAGES[0];
+      return {
+        ...base,
+        name: `${base.name} — ${stage.label}`,
+        targetVoltage: stage.targetVoltage,
+        tolerance: stage.tolerance,
+        requiredFriction: stage.requiredFriction
+      };
+    }
+    return base;
   }
 
   function getMeasuredPotential() {
@@ -448,18 +467,36 @@
       return;
     }
 
+    if (level.id === 5 && state.coreStage < CORE_STAGES.length - 1) {
+      state.coreStage += 1;
+      global.IsotopeAudio.playLock();
+      if (state.labRenderer) {
+        state.labRenderer.triggerPulse();
+      }
+      state.integrity = Math.min(100, state.integrity + 25);
+      renderLevel();
+      dom.feedbackLog.textContent = `Stage ${state.coreStage}/3 cleared! ${getCurrentLevel().name} engaged (+25% shielding).`;
+      return;
+    }
+
     state.lockedLevels.add(level.id);
     global.IsotopeAudio.playLock();
     if (state.labRenderer) {
       state.labRenderer.triggerLevelComplete();
     }
-    dom.feedbackLog.textContent = `${level.isotope} locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction.`;
+    dom.feedbackLog.textContent = level.id === 5
+      ? "VICTORY! All 3 Isotope Core stages stabilized!"
+      : `${level.isotope} locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction.`;
     renderTelemetry();
 
     if (dom.completeOverlay) {
       const isLast = state.currentLevelIndex === state.levels.length - 1;
-      dom.completeTitle.textContent = `${level.isotope} Calibrated!`;
-      dom.completeSummary.textContent = `Locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction (${state.lockedLevels.size}/${state.levels.length} complete).`;
+      dom.completeTitle.textContent = isLast
+        ? "VICTORY: Isotope Core Stabilized!"
+        : `${level.isotope} Calibrated!`;
+      dom.completeSummary.textContent = isLast
+        ? `All ${state.levels.length} levels and final 3-stage core sequence completed!`
+        : `Locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction (${state.lockedLevels.size}/${state.levels.length} complete).`;
       dom.completeNextBtn.textContent = isLast ? "Return to Menu" : "Next Level";
       dom.completeOverlay.classList.remove("hidden");
     }
@@ -477,6 +514,11 @@
   function resetAllProgress() {
     state.lockedLevels.clear();
     state.currentLevelIndex = 0;
+    state.coreStage = 0;
+    state.integrity = 100;
+    state.failed = false;
+    if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
+    if (dom.completeOverlay) dom.completeOverlay.classList.add("hidden");
     setPotentiometerValue(0, false);
     renderLevel();
     renderLevelSelection();

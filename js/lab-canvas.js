@@ -244,6 +244,37 @@
         dp.x += dp.vx * dt;
         dp.y += dp.vy * dt;
 
+        // Clamp max particle speed to prevent tunneling across all levels
+        const speed = Math.hypot(dp.vx, dp.vy);
+        if (speed > 240) {
+          dp.vx = (dp.vx / speed) * 240;
+          dp.vy = (dp.vy / speed) * 240;
+        }
+
+        // Solid circle-vs-AABB collision against Twin Motor housings
+        const motorBoxes = [
+          { left: 82, right: 194, top: 189, bottom: 301 },
+          { left: 606, right: 718, top: 189, bottom: 301 }
+        ];
+        for (const box of motorBoxes) {
+          const closestX = Math.max(box.left, Math.min(dp.x, box.right));
+          const closestY = Math.max(box.top, Math.min(dp.y, box.bottom));
+          const cdx = dp.x - closestX;
+          const cdy = dp.y - closestY;
+          const cdist = Math.hypot(cdx, cdy);
+          if (cdist < dp.size) {
+            const nx = cdist > 0.001 ? cdx / cdist : 1;
+            const ny = cdist > 0.001 ? cdy / cdist : 0;
+            dp.x = closestX + nx * dp.size;
+            dp.y = closestY + ny * dp.size;
+            const dot = dp.vx * nx + dp.vy * ny;
+            if (dot < 0) {
+              dp.vx = (dp.vx - 2 * dot * nx) * 0.8;
+              dp.vy = (dp.vy - 2 * dot * ny) * 0.8;
+            }
+          }
+        }
+
         // Collision detection: hazard particles striking central potentiometer
         const potDist = Math.hypot(dp.x - 400, dp.y - 326);
         if (!this.state.isLocked && dp.age > 0.35 && potDist < 56 + dp.size) {
@@ -527,15 +558,17 @@
       ctx.fill();
       ctx.stroke();
 
-      // Linear actuator piston bar (bounded inside motor housing)
+      // Linear actuator piston bar (bounded strictly between friction damper pads)
       const trackW = 76;
-      const pistonX = cx + Math.sin(motor.pistonPhase) * 26 * activeRatio;
+      const isZeroFriction = this.state.frictionMode === "zero";
+      const padInset = isZeroFriction ? 2 : 12;
+      const maxPistonTravel = trackW / 2 - padInset - 8;
+      const rawOffset = Math.sin(motor.pistonPhase) * 26 * activeRatio;
+      const pistonX = cx + Math.max(-maxPistonTravel, Math.min(maxPistonTravel, rawOffset));
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(cx - trackW / 2, cy + 38, trackW, 8);
 
       // Friction damper obstacle pads (clamp inward on HIGH friction, retract on ZERO)
-      const isZeroFriction = this.state.frictionMode === "zero";
-      const padInset = isZeroFriction ? 2 : 12;
       ctx.fillStyle = isZeroFriction ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.85)";
       ctx.fillRect(cx - trackW / 2, cy + 36, padInset, 12);
       ctx.fillRect(cx + trackW / 2 - padInset, cy + 36, padInset, 12);

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Isotope Potentiometer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">RADIOMETRIC CALIBRATION UNIT</p>
+        <h1>Isotope Potentiometer</h1>
+      </div>
+      <div class="header-controls">
+        <button id="audio-toggle" class="btn btn-secondary" type="button" aria-pressed="true">
+          Sound: ON
+        </button>
+        <button id="reset-btn" class="btn btn-secondary" type="button">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <section class="hud-grid" aria-label="Calibration Telemetry">
+      <div class="hud-card">
+        <span class="hud-label">Level</span>
+        <strong id="hud-level" class="hud-value">1 / 5</strong>
+        <span id="hud-isotope" class="hud-sub">Cs-137</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Target Potential</span>
+        <strong id="hud-target" class="hud-value">42.0 mV</strong>
+        <span id="hud-tolerance" class="hud-sub">± 2.5 mV</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Measured Potential</span>
+        <strong id="hud-current" class="hud-value">0.0 mV</strong>
+        <span id="hud-delta" class="hud-sub">Δ 42.0 mV</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Core Stability</span>
+        <strong id="hud-stability" class="hud-value">0%</strong>
+        <div class="stability-bar">
+          <div id="stability-fill" class="stability-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="chamber-panel">
+        <div class="panel-header">
+          <h2 id="level-name">Cesium Calibration</h2>
+          <span id="status-badge" class="status-badge status-idle">UNCALIBRATED</span>
+        </div>
+        <p id="level-desc" class="level-desc">
+          Stabilize the Cs-137 reference cell by matching the target potential.
+        </p>
+
+        <div class="isotope-stage" id="isotope-stage">
+          <img
+            id="isotope-sprite"
+            src="assets/sprites/isotope-core.svg"
+            alt="Isotope Core"
+            class="isotope-sprite"
+          />
+          <div class="stage-ring" id="stage-ring"></div>
+        </div>
+
+        <div class="level-nav">
+          <button id="prev-level-btn" class="btn btn-secondary" type="button">Previous</button>
+          <button id="lock-btn" class="btn btn-primary" type="button">Lock Calibration</button>
+          <button id="next-level-btn" class="btn btn-secondary" type="button">Next</button>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="panel-header">
+          <h2>Potentiometer Dial</h2>
+          <span class="hint-text">Drag dial, use slider, or ← / → keys</span>
+        </div>
+
+        <div class="dial-wrapper">
+          <div id="potentiometer-dial" class="dial-container" role="slider" tabindex="0"
+               aria-label="Potentiometer Dial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <img
+              id="dial-sprite"
+              src="assets/sprites/potentiometer-dial.svg"
+              alt="Potentiometer Dial"
+              class="dial-sprite"
+              draggable="false"
+            />
+          </div>
+          <div class="dial-readout">
+            <span id="dial-value-display">0.0</span><span class="unit">mV</span>
+          </div>
+        </div>
+
+        <div class="slider-group">
+          <label for="potentiometer-slider">Fine Adjustment (0.0 – 100.0 mV)</label>
+          <input
+            id="potentiometer-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="0.1"
+            value="0"
+          />
+        </div>
+
+        <div id="feedback-log" class="feedback-log" role="status" aria-live="polite">
+          System initialized. Adjust the potentiometer to match target potential.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/levels.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>

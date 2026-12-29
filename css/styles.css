@@ -974,6 +974,59 @@ input[type="range"] {
   color: var(--warning);
 }
 
+/* RESPONSIVE BREAKPOINTS */
+@media (max-width: 900px) {
+  body {
+    padding: 16px;
+  }
+
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px;
+  }
+
+  .menu-card {
+    padding: 20px;
+  }
+
+  .menu-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .menu-title {
+    font-size: 1.55rem;
+  }
+
+  .hud-grid,
+  .motor-deck,
+  .divider-readout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-controls,
+  .level-nav,
+  .complete-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .header-controls .btn,
+  .level-nav .btn,
+  .complete-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
 .feedback-log {
   background: #0b1120;
   border: 1px solid var(--border-subtle);

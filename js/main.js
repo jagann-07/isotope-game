@@ -53,6 +53,7 @@
     dom.levelSelectGrid = document.getElementById("level-select-grid");
 
     dom.settingAudioBtn = document.getElementById("setting-audio-btn");
+    dom.settingMusicBtn = document.getElementById("setting-music-btn");
     dom.settingGridBtn = document.getElementById("setting-grid-btn");
     dom.settingResetBtn = document.getElementById("setting-reset-btn");
     dom.btnReenter = document.getElementById("btn-reenter");
@@ -273,6 +274,11 @@
     dom.audioToggle.setAttribute("aria-pressed", String(enabled));
     dom.settingAudioBtn.textContent = enabled ? "ON" : "OFF";
     dom.settingAudioBtn.setAttribute("aria-pressed", String(enabled));
+    if (dom.settingMusicBtn) {
+      const musicOn = global.IsotopeAudio.musicEnabled;
+      dom.settingMusicBtn.textContent = musicOn ? "ON" : "OFF";
+      dom.settingMusicBtn.setAttribute("aria-pressed", String(musicOn));
+    }
   }
 
   function syncGridUI() {
@@ -601,6 +607,7 @@
   function bindMenuEvents() {
     dom.btnPlay.addEventListener("click", () => {
       global.IsotopeAudio.playTick(60);
+      global.IsotopeAudio.startAmbient();
       showScreen("game");
     });
 
@@ -658,6 +665,13 @@
       syncAudioUI();
       global.IsotopeAudio.playTick(60);
     });
+
+    if (dom.settingMusicBtn) {
+      dom.settingMusicBtn.addEventListener("click", () => {
+        global.IsotopeAudio.setMusicEnabled(!global.IsotopeAudio.musicEnabled);
+        syncAudioUI();
+      });
+    }
 
     dom.settingGridBtn.addEventListener("click", () => {
       state.gridEnabled = !state.gridEnabled;

@@ -9,6 +9,7 @@
   const WORLD_W = 800;
   const WORLD_H = 450;
   const BOUNDS = { left: 28, right: 772, top: 24, bottom: 426 };
+  const MAX_MOTOR_RPM = 1800;
 
   class LabCanvasRenderer {
     constructor(canvas) {
@@ -19,9 +20,12 @@
       this.height = WORLD_H;
 
       this.time = 0;
-      this.motorAngle = 0;
       this.hoveredComponent = null;
       this.pulseTimer = 0;
+      this.motors = {
+        A: { voltage: 100, enabled: true, direction: 1, currentRpm: 0, angle: 0, pistonPhase: 0 },
+        B: { voltage: 0, enabled: true, direction: 1, currentRpm: 0, angle: 0, pistonPhase: 0 }
+      };
       this.state = {
         potentiometerValue: 0,
         measuredPotential: 0,
@@ -64,7 +68,17 @@
     }
 
     updateState(nextState) {
+      if (nextState.motorA) {
+        Object.assign(this.motors.A, nextState.motorA);
+      }
+      if (nextState.motorB) {
+        Object.assign(this.motors.B, nextState.motorB);
+      }
       Object.assign(this.state, nextState);
+    }
+
+    getMotorRpm(key) {
+      return Math.round(this.motors[key]?.currentRpm || 0);
     }
 
     setHoveredComponent(name) {
@@ -112,8 +126,19 @@
       if (this.pulseTimer > 0) {
         this.pulseTimer = Math.max(0, this.pulseTimer - dt);
       }
-      const speedFactor = 0.6 + (this.state.measuredPotential / 100) * 3.2;
-      this.motorAngle += dt * speedFactor * 2.2;
+
+      // Independent motor inertia, rotation, and linear actuator movement
+      for (const m of [this.motors.A, this.motors.B]) {
+        const targetRpm = m.enabled
+          ? (Math.max(0, Math.min(100, m.voltage)) / 100) * MAX_MOTOR_RPM * m.direction
+          : 0;
+        const smoothing = 1 - Math.exp(-5.5 * dt);
+        m.currentRpm += (targetRpm - m.currentRpm) * smoothing;
+
+        const radPerSec = (m.currentRpm / 60) * Math.PI * 0.45;
+        m.angle += radPerSec * dt;
+        m.pistonPhase += radPerSec * 1.4 * dt;
+      }
 
       const particleSpeedBoost = this.state.isLocked
         ? 1.8
@@ -150,8 +175,8 @@
       this.drawLabFloorAndBoundaries(ctx);
       this.drawConduits(ctx);
       this.drawCyclotronChamber(ctx, 400, 148);
-      this.drawTwinMotor(ctx, 138, 250, "MOTOR A", 1);
-      this.drawTwinMotor(ctx, 662, 250, "MOTOR B", -1);
+      this.drawTwinMotor(ctx, 138, 245, "MOTOR A", this.motors.A, "motorA");
+      this.drawTwinMotor(ctx, 662, 245, "MOTOR B", this.motors.B, "motorB");
       this.drawCentralPotentiometer(ctx, 400, 326);
       this.drawPerimeterInstruments(ctx);
 
@@ -320,11 +345,18 @@
       ctx.fillText(`CYCLOTRON CHAMBER // ${this.state.isotope}`, cx, cy - radius - 10);
     }
 
-    drawTwinMotor(ctx, cx, cy, label, dir) {
-      const r = 48;
-      const isHovered =
-        (dir === 1 && this.hoveredComponent === "motorA") ||
-        (dir === -1 && this.hoveredComponent === "motorB");
+    drawTwinMotor(ctx, cx, cy, label, motor, key) {
+      const r = 46;
+      const isHovered = this.hoveredComponent === key;
+      const activeRatio = Math.min(1, Math.abs(motor.currentRpm) / MAX_MOTOR_RPM);
+      const motorColor = !motor.enabled
+        ? "#64748b"
+        : motor.direction < 0
+          ? "#facc15"
+          : this.state.isLocked
+            ? "#4ade80"
+            : "#38bdf8";
+
       // Motor casing
       ctx.fillStyle = "#111827";
       ctx.strokeStyle = isHovered ? "#7dd3fc" : "#475569";
@@ -334,24 +366,30 @@
       ctx.fill();
       ctx.stroke();
 
+      // Status LED
+      ctx.fillStyle = motor.enabled ? motorColor : "#334155";
+      ctx.beginPath();
+      ctx.arc(cx + 42, cy - 42, 4, 0, Math.PI * 2);
+      ctx.fill();
+
       // Rotor ring
       ctx.strokeStyle = "#334155";
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(cx, cy, r - 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 4, r - 10, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Spinning blades
+      // Spinning blades driven by motor.angle
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(this.motorAngle * dir);
-      ctx.strokeStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+      ctx.translate(cx, cy - 4);
+      ctx.rotate(motor.angle);
+      ctx.strokeStyle = motorColor;
       ctx.lineWidth = 3;
       for (let i = 0; i < 4; i++) {
         ctx.rotate(Math.PI / 2);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(r - 14, 0);
+        ctx.lineTo(r - 16, 0);
         ctx.stroke();
       }
       ctx.restore();
@@ -361,15 +399,32 @@
       ctx.strokeStyle = "#94a3b8";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 4, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Motor label
-      ctx.fillStyle = "#94a3b8";
+      // Linear actuator piston bar (bounded inside motor housing)
+      const trackW = 76;
+      const pistonX = cx + Math.sin(motor.pistonPhase) * 26 * activeRatio;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(cx - trackW / 2, cy + 38, trackW, 8);
+      ctx.fillStyle = motorColor;
+      ctx.fillRect(pistonX - 8, cy + 37, 16, 10);
+
+      // Motor label & live voltage/RPM
+      ctx.fillStyle = "#f8fafc";
       ctx.font = "600 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(label, cx, cy + 74);
+      ctx.fillText(label, cx, cy + 72);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 10px Segoe UI, sans-serif";
+      const dirTag = motor.direction > 0 ? "FWD" : "REV";
+      ctx.fillText(
+        `${motor.voltage.toFixed(1)} mV · ${Math.abs(Math.round(motor.currentRpm))} RPM (${dirTag})`,
+        cx,
+        cy + 86
+      );
     }
 
     drawCentralPotentiometer(ctx, cx, cy) {

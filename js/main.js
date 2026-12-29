@@ -10,6 +10,8 @@
     currentLevelIndex: 0,
     potentiometerValue: 0,
     totalResistanceK: 10,
+    motorA: { enabled: true, direction: 1 },
+    motorB: { enabled: true, direction: 1 },
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
@@ -78,6 +80,16 @@
     dom.readoutR2 = document.getElementById("readout-r2");
     dom.readoutVout = document.getElementById("readout-vout");
     dom.readoutVdrop = document.getElementById("readout-vdrop");
+
+    dom.motorAVoltage = document.getElementById("motor-a-voltage");
+    dom.motorARpm = document.getElementById("motor-a-rpm");
+    dom.motorAPower = document.getElementById("motor-a-power");
+    dom.motorADir = document.getElementById("motor-a-dir");
+
+    dom.motorBVoltage = document.getElementById("motor-b-voltage");
+    dom.motorBRpm = document.getElementById("motor-b-rpm");
+    dom.motorBPower = document.getElementById("motor-b-power");
+    dom.motorBDir = document.getElementById("motor-b-dir");
 
     dom.prevBtn = document.getElementById("prev-level-btn");
     dom.nextBtn = document.getElementById("next-level-btn");
@@ -257,6 +269,18 @@
       dom.readoutVdrop.textContent = `${vDrop.toFixed(1)} mV`;
     }
 
+    const motorAVolts = state.motorA.enabled ? vDrop : 0;
+    const motorBVolts = state.motorB.enabled ? measured : 0;
+
+    if (dom.motorAVoltage) {
+      dom.motorAVoltage.textContent = `${motorAVolts.toFixed(1)} mV`;
+      dom.motorBVoltage.textContent = `${motorBVolts.toFixed(1)} mV`;
+      if (state.labRenderer) {
+        dom.motorARpm.textContent = `${Math.abs(state.labRenderer.getMotorRpm("A"))} RPM`;
+        dom.motorBRpm.textContent = `${Math.abs(state.labRenderer.getMotorRpm("B"))} RPM`;
+      }
+    }
+
     if (state.labRenderer) {
       state.labRenderer.updateState({
         potentiometerValue: state.potentiometerValue,
@@ -267,6 +291,16 @@
         totalResistanceK: state.totalResistanceK,
         r1K,
         r2K,
+        motorA: {
+          voltage: motorAVolts,
+          enabled: state.motorA.enabled,
+          direction: state.motorA.direction
+        },
+        motorB: {
+          voltage: motorBVolts,
+          enabled: state.motorB.enabled,
+          direction: state.motorB.direction
+        },
         inTolerance,
         isLocked,
         isotope: level.isotope,
@@ -540,6 +574,29 @@
         dom.feedbackLog.textContent = `Potentiometer total resistance set to ${state.totalResistanceK.toFixed(1)} kΩ.`;
       });
     }
+
+    const bindMotorControls = (motorKey, label, powerBtn, dirBtn) => {
+      if (!powerBtn || !dirBtn) return;
+      powerBtn.addEventListener("click", () => {
+        state[motorKey].enabled = !state[motorKey].enabled;
+        powerBtn.textContent = state[motorKey].enabled ? "ON" : "OFF";
+        powerBtn.setAttribute("aria-pressed", String(state[motorKey].enabled));
+        global.IsotopeAudio.playTick(state[motorKey].enabled ? 70 : 30);
+        renderTelemetry();
+        dom.feedbackLog.textContent = `${label} ${state[motorKey].enabled ? "enabled" : "placed in standby"}.`;
+      });
+
+      dirBtn.addEventListener("click", () => {
+        state[motorKey].direction *= -1;
+        dirBtn.textContent = state[motorKey].direction > 0 ? "FWD" : "REV";
+        global.IsotopeAudio.playTick(55);
+        renderTelemetry();
+        dom.feedbackLog.textContent = `${label} polarity switched to ${dirBtn.textContent}.`;
+      });
+    };
+
+    bindMotorControls("motorA", "Motor A", dom.motorAPower, dom.motorADir);
+    bindMotorControls("motorB", "Motor B", dom.motorBPower, dom.motorBDir);
 
     document.addEventListener("keydown", (e) => {
       state.shiftHeld = e.shiftKey;

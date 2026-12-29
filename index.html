@@ -302,6 +302,36 @@
           </div>
         </div>
 
+        <div class="motor-deck" aria-label="Twin Motor Control Deck">
+          <div class="motor-card">
+            <div class="motor-card-header">
+              <strong>Motor A (R₂)</strong>
+              <span id="motor-a-rpm" class="hint-text">0 RPM</span>
+            </div>
+            <div class="motor-voltage-line">
+              <span>Drive: <strong id="motor-a-voltage">100.0 mV</strong></span>
+            </div>
+            <div class="motor-btn-row">
+              <button id="motor-a-power" class="btn btn-secondary btn-sm" type="button" aria-pressed="true">ON</button>
+              <button id="motor-a-dir" class="btn btn-secondary btn-sm" type="button">FWD</button>
+            </div>
+          </div>
+
+          <div class="motor-card">
+            <div class="motor-card-header">
+              <strong>Motor B (R₁)</strong>
+              <span id="motor-b-rpm" class="hint-text">0 RPM</span>
+            </div>
+            <div class="motor-voltage-line">
+              <span>Drive: <strong id="motor-b-voltage">0.0 mV</strong></span>
+            </div>
+            <div class="motor-btn-row">
+              <button id="motor-b-power" class="btn btn-secondary btn-sm" type="button" aria-pressed="true">ON</button>
+              <button id="motor-b-dir" class="btn btn-secondary btn-sm" type="button">FWD</button>
+            </div>
+          </div>
+        </div>
+
         <div id="feedback-log" class="feedback-log" role="status" aria-live="polite">
           System initialized. Adjust the potentiometer to match target potential.
         </div>

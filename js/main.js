@@ -968,11 +968,14 @@
       dom.retryLevelBtn.addEventListener("click", () => {
         state.integrity = 100;
         state.failed = false;
+        if (getCurrentLevel()?.id === 5) {
+          state.coreStage = 0;
+        }
         if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
         if (state.labRenderer) {
           state.labRenderer.decayParticles = [];
         }
-        renderTelemetry();
+        renderLevel();
         dom.feedbackLog.textContent = "Shielding restored to 100%. Resume calibration.";
       });
     }

@@ -177,6 +177,9 @@
         <h1>Isotope Potentiometer</h1>
       </div>
       <div class="header-controls">
+        <button id="pause-btn" class="btn btn-secondary" type="button">
+          Pause (P)
+        </button>
         <button id="menu-btn" class="btn btn-secondary" type="button">
           Main Menu
         </button>
@@ -277,6 +280,17 @@
               <p class="level-desc">Decay hazard particles depleted potentiometer shielding.</p>
               <div class="complete-actions">
                 <button id="retry-level-btn" class="btn btn-primary" type="button">Retry Level</button>
+              </div>
+            </div>
+          </div>
+          <div id="pause-overlay" class="level-complete-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+            <div class="complete-card">
+              <h3>Simulation Paused</h3>
+              <p class="level-desc">All cyclotron, motor, and particle physics are suspended.</p>
+              <div class="complete-actions">
+                <button id="resume-btn" class="btn btn-primary" type="button">Resume</button>
+                <button id="restart-level-btn" class="btn btn-secondary" type="button">Restart Level</button>
+                <button id="pause-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
               </div>
             </div>
           </div>

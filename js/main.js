@@ -17,6 +17,7 @@
     frictionMode: "high",
     integrity: 100,
     failed: false,
+    paused: false,
     coreStage: 0,
     lockedLevels: new Set(),
     driftPhase: 0,
@@ -88,6 +89,11 @@
     dom.completeCloseBtn = document.getElementById("complete-close-btn");
     dom.failOverlay = document.getElementById("fail-overlay");
     dom.retryLevelBtn = document.getElementById("retry-level-btn");
+    dom.pauseBtn = document.getElementById("pause-btn");
+    dom.pauseOverlay = document.getElementById("pause-overlay");
+    dom.resumeBtn = document.getElementById("resume-btn");
+    dom.restartLevelBtn = document.getElementById("restart-level-btn");
+    dom.pauseMenuBtn = document.getElementById("pause-menu-btn");
 
     dom.levelName = document.getElementById("level-name");
     dom.levelDesc = document.getElementById("level-desc");
@@ -167,8 +173,46 @@
     return clamp(state.potentiometerValue + driftOffset, MIN_VAL, MAX_VAL);
   }
 
+  function setPaused(paused) {
+    if (state.activeScreen !== "game") return;
+    state.paused = Boolean(paused);
+    state.heldKeys.clear();
+    if (dom.pauseOverlay) {
+      dom.pauseOverlay.classList.toggle("hidden", !state.paused);
+    }
+    if (dom.pauseBtn) {
+      dom.pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
+    }
+    dom.feedbackLog.textContent = state.paused
+      ? "Simulation paused. Press Resume or P to continue."
+      : "Simulation resumed.";
+  }
+
+  function restartCurrentLevel() {
+    state.paused = false;
+    state.failed = false;
+    state.integrity = 100;
+    state.heldKeys.clear();
+    if (getCurrentLevel()?.id === 5) {
+      state.coreStage = 0;
+    }
+    if (dom.pauseOverlay) dom.pauseOverlay.classList.add("hidden");
+    if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
+    if (dom.completeOverlay) dom.completeOverlay.classList.add("hidden");
+    if (dom.pauseBtn) dom.pauseBtn.textContent = "Pause (P)";
+    if (state.labRenderer) {
+      state.labRenderer.decayParticles = [];
+    }
+    setPotentiometerValue(0, false);
+    renderLevel();
+    dom.feedbackLog.textContent = `Restarted Level ${state.currentLevelIndex + 1}.`;
+  }
+
   function showScreen(screenName) {
     closeModal();
+    state.paused = false;
+    if (dom.pauseOverlay) dom.pauseOverlay.classList.add("hidden");
+    if (dom.pauseBtn) dom.pauseBtn.textContent = "Pause (P)";
     state.activeScreen = screenName;
     if (screenName === "game") {
       dom.menuScreen.classList.add("hidden");
@@ -978,20 +1022,29 @@
       }
     });
 
+    if (dom.pauseBtn) {
+      dom.pauseBtn.addEventListener("click", () => setPaused(!state.paused));
+    }
+    if (dom.resumeBtn) {
+      dom.resumeBtn.addEventListener("click", () => setPaused(false));
+    }
+    if (dom.restartLevelBtn) {
+      dom.restartLevelBtn.addEventListener("click", restartCurrentLevel);
+    }
+    if (dom.pauseMenuBtn) {
+      dom.pauseMenuBtn.addEventListener("click", () => showScreen("menu"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (state.activeScreen !== "game" || state.activeModal) return;
+      if (e.key.toLowerCase() === "p" && !e.repeat) {
+        e.preventDefault();
+        setPaused(!state.paused);
+      }
+    });
+
     if (dom.retryLevelBtn) {
-      dom.retryLevelBtn.addEventListener("click", () => {
-        state.integrity = 100;
-        state.failed = false;
-        if (getCurrentLevel()?.id === 5) {
-          state.coreStage = 0;
-        }
-        if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
-        if (state.labRenderer) {
-          state.labRenderer.decayParticles = [];
-        }
-        renderLevel();
-        dom.feedbackLog.textContent = "Shielding restored to 100%. Resume calibration.";
-      });
+      dom.retryLevelBtn.addEventListener("click", restartCurrentLevel);
     }
 
     if (dom.completeCloseBtn && dom.completeNextBtn) {
@@ -1024,7 +1077,7 @@
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      if (state.activeScreen === "game") {
+      if (state.activeScreen === "game" && !state.paused) {
         if (state.heldKeys.has("inc") || state.heldKeys.has("dec")) {
           const dir = (state.heldKeys.has("inc") ? 1 : 0) - (state.heldKeys.has("dec") ? 1 : 0);
           if (dir !== 0) {

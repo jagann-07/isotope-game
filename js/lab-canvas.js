@@ -20,6 +20,8 @@
 
       this.time = 0;
       this.motorAngle = 0;
+      this.hoveredComponent = null;
+      this.pulseTimer = 0;
       this.state = {
         potentiometerValue: 0,
         measuredPotential: 0,
@@ -62,8 +64,51 @@
       Object.assign(this.state, nextState);
     }
 
+    setHoveredComponent(name) {
+      this.hoveredComponent = name;
+    }
+
+    triggerPulse() {
+      this.pulseTimer = 0.45;
+    }
+
+    clientToWorld(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const scale = Math.min(rect.width / WORLD_W, rect.height / WORLD_H);
+      const offsetX = (rect.width - WORLD_W * scale) / 2;
+      const offsetY = (rect.height - WORLD_H * scale) / 2;
+      return {
+        x: (clientX - rect.left - offsetX) / scale,
+        y: (clientY - rect.top - offsetY) / scale
+      };
+    }
+
+    getComponentAt(clientX, clientY) {
+      const pt = this.clientToWorld(clientX, clientY);
+      if (!pt) return null;
+
+      if (Math.hypot(pt.x - 400, pt.y - 326) <= 68) return "potentiometer";
+      if (Math.hypot(pt.x - 400, pt.y - 148) <= 86) return "cyclotron";
+      if (pt.x >= 82 && pt.x <= 194 && pt.y >= 194 && pt.y <= 306) return "motorA";
+      if (pt.x >= 606 && pt.x <= 718 && pt.y >= 194 && pt.y <= 306) return "motorB";
+      return null;
+    }
+
+    getPotentiometerAngleDeg(clientX, clientY) {
+      const pt = this.clientToWorld(clientX, clientY);
+      if (!pt) return null;
+      const rad = Math.atan2(pt.y - 326, pt.x - 400);
+      let deg = (rad * 180) / Math.PI + 90;
+      if (deg > 180) deg -= 360;
+      return deg;
+    }
+
     step(dt) {
       this.time += dt;
+      if (this.pulseTimer > 0) {
+        this.pulseTimer = Math.max(0, this.pulseTimer - dt);
+      }
       const speedFactor = 0.6 + (this.state.measuredPotential / 100) * 3.2;
       this.motorAngle += dt * speedFactor * 2.2;
 
@@ -206,12 +251,22 @@
 
       // Outer magnetic housing
       ctx.fillStyle = "#0b1222";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = this.hoveredComponent === "cyclotron" ? "#7dd3fc" : "#475569";
+      ctx.lineWidth = this.hoveredComponent === "cyclotron" ? 4.5 : 4;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      if (this.pulseTimer > 0) {
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = this.pulseTimer * 1.5;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + (0.45 - this.pulseTimer) * 28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       // Dual Dee electrodes
       ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
@@ -264,10 +319,13 @@
 
     drawTwinMotor(ctx, cx, cy, label, dir) {
       const r = 48;
+      const isHovered =
+        (dir === 1 && this.hoveredComponent === "motorA") ||
+        (dir === -1 && this.hoveredComponent === "motorB");
       // Motor casing
       ctx.fillStyle = "#111827";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = isHovered ? "#7dd3fc" : "#475569";
+      ctx.lineWidth = isHovered ? 3.5 : 3;
       ctx.beginPath();
       ctx.roundRect(cx - 56, cy - 56, 112, 112, 14);
       ctx.fill();
@@ -319,8 +377,8 @@
 
       // Console base
       ctx.fillStyle = "#0f172a";
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = this.hoveredComponent === "potentiometer" ? "#7dd3fc" : "#475569";
+      ctx.lineWidth = this.hoveredComponent === "potentiometer" ? 3.5 : 3;
       ctx.beginPath();
       ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
       ctx.fill();

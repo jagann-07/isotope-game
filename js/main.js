@@ -13,6 +13,10 @@
     driftPhase: 0,
     lastTickBucket: -1,
     isDraggingDial: false,
+    isDraggingCanvasPot: false,
+    lastDialDeg: null,
+    heldKeys: new Set(),
+    shiftHeld: false,
     activeScreen: "menu",
     activeModal: null,
     lastFocusedBeforeModal: null,
@@ -282,6 +286,20 @@
     dom.feedbackLog.textContent = "System reset. Ready for Level 1 calibration.";
   }
 
+  function angleDegToValue(deg, prevDeg) {
+    // Prevent sudden 0 <-> 100 jumps across the bottom dead-zone (±180 deg)
+    if (prevDeg !== null) {
+      if (prevDeg > 110 && deg < -110) {
+        return MAX_VAL;
+      }
+      if (prevDeg < -110 && deg > 110) {
+        return MIN_VAL;
+      }
+    }
+    const clampedDeg = clamp(deg, -135, 135);
+    return ((clampedDeg + 135) / 270) * MAX_VAL;
+  }
+
   function updateDialFromPointer(clientX, clientY) {
     const rect = dom.dialContainer.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -290,8 +308,8 @@
     let deg = (rad * 180) / Math.PI + 90;
     if (deg > 180) deg -= 360;
 
-    const clampedDeg = clamp(deg, -135, 135);
-    const value = ((clampedDeg + 135) / 270) * MAX_VAL;
+    const value = angleDegToValue(deg, state.lastDialDeg);
+    state.lastDialDeg = clamp(deg, -135, 135);
     setPotentiometerValue(value);
   }
 
@@ -414,8 +432,15 @@
       setPotentiometerValue(parseFloat(e.target.value));
     });
 
+    const stopDialDrag = () => {
+      state.isDraggingDial = false;
+      state.lastDialDeg = null;
+    };
+
     dom.dialContainer.addEventListener("pointerdown", (e) => {
       state.isDraggingDial = true;
+      state.lastDialDeg = null;
+      dom.dialContainer.focus();
       dom.dialContainer.setPointerCapture(e.pointerId);
       updateDialFromPointer(e.clientX, e.clientY);
     });
@@ -425,20 +450,134 @@
       updateDialFromPointer(e.clientX, e.clientY);
     });
 
-    dom.dialContainer.addEventListener("pointerup", () => {
-      state.isDraggingDial = false;
-    });
+    dom.dialContainer.addEventListener("pointerup", stopDialDrag);
+    dom.dialContainer.addEventListener("pointercancel", stopDialDrag);
+    dom.dialContainer.addEventListener("lostpointercapture", stopDialDrag);
 
-    dom.dialContainer.addEventListener("keydown", (e) => {
-      const step = e.shiftKey ? 1.0 : 0.1;
-      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-        e.preventDefault();
-        setPotentiometerValue(state.potentiometerValue + step);
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-        e.preventDefault();
-        setPotentiometerValue(state.potentiometerValue - step);
+    dom.dialContainer.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const step = e.shiftKey ? 0.1 : 0.5;
+      const dir = e.deltaY < 0 ? 1 : -1;
+      setPotentiometerValue(state.potentiometerValue + dir * step);
+    }, { passive: false });
+
+    const isAdjustTarget = (el) =>
+      el === dom.dialContainer || el === dom.labCanvas;
+
+    document.addEventListener("keydown", (e) => {
+      state.shiftHeld = e.shiftKey;
+      if (state.activeScreen !== "game" || state.activeModal) return;
+
+      const key = e.key.toLowerCase();
+      if (isAdjustTarget(document.activeElement)) {
+        if (["arrowright", "arrowup", "d"].includes(key)) {
+          e.preventDefault();
+          if (!e.repeat) {
+            setPotentiometerValue(state.potentiometerValue + (e.shiftKey ? 1.0 : 0.1));
+          }
+          state.heldKeys.add("inc");
+        } else if (["arrowleft", "arrowdown", "a"].includes(key)) {
+          e.preventDefault();
+          if (!e.repeat) {
+            setPotentiometerValue(state.potentiometerValue - (e.shiftKey ? 1.0 : 0.1));
+          }
+          state.heldKeys.add("dec");
+        } else if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          if (state.labRenderer) state.labRenderer.triggerPulse();
+          handleLockAttempt();
+        }
       }
     });
+
+    document.addEventListener("keyup", (e) => {
+      state.shiftHeld = e.shiftKey;
+      const key = e.key.toLowerCase();
+      if (["arrowright", "arrowup", "d"].includes(key)) {
+        state.heldKeys.delete("inc");
+      } else if (["arrowleft", "arrowdown", "a"].includes(key)) {
+        state.heldKeys.delete("dec");
+      }
+    });
+
+    global.addEventListener("blur", () => {
+      state.heldKeys.clear();
+      stopDialDrag();
+      state.isDraggingCanvasPot = false;
+    });
+
+    if (dom.labCanvas) {
+      const stopCanvasDrag = () => {
+        state.isDraggingCanvasPot = false;
+        state.lastDialDeg = null;
+      };
+
+      dom.labCanvas.addEventListener("pointerdown", (e) => {
+        if (!state.labRenderer) return;
+        dom.labCanvas.focus();
+        const hit = state.labRenderer.getComponentAt(e.clientX, e.clientY);
+
+        if (hit === "potentiometer") {
+          state.isDraggingCanvasPot = true;
+          state.lastDialDeg = null;
+          dom.labCanvas.setPointerCapture(e.pointerId);
+          const deg = state.labRenderer.getPotentiometerAngleDeg(e.clientX, e.clientY);
+          if (deg !== null) {
+            setPotentiometerValue(angleDegToValue(deg, null));
+            state.lastDialDeg = clamp(deg, -135, 135);
+          }
+        } else if (hit === "cyclotron") {
+          state.labRenderer.triggerPulse();
+          handleLockAttempt();
+        } else if (hit === "motorA") {
+          const step = e.shiftKey ? 0.2 : 1.0;
+          setPotentiometerValue(state.potentiometerValue - step);
+          dom.feedbackLog.textContent = `Motor A stepped potential down by ${step.toFixed(1)} mV.`;
+        } else if (hit === "motorB") {
+          const step = e.shiftKey ? 0.2 : 1.0;
+          setPotentiometerValue(state.potentiometerValue + step);
+          dom.feedbackLog.textContent = `Motor B stepped potential up by ${step.toFixed(1)} mV.`;
+        }
+      });
+
+      dom.labCanvas.addEventListener("pointermove", (e) => {
+        if (!state.labRenderer) return;
+        if (state.isDraggingCanvasPot) {
+          const deg = state.labRenderer.getPotentiometerAngleDeg(e.clientX, e.clientY);
+          if (deg !== null) {
+            const val = angleDegToValue(deg, state.lastDialDeg);
+            state.lastDialDeg = clamp(deg, -135, 135);
+            setPotentiometerValue(val);
+          }
+          return;
+        }
+        const hit = state.labRenderer.getComponentAt(e.clientX, e.clientY);
+        state.labRenderer.setHoveredComponent(hit);
+        dom.labCanvas.style.cursor = hit === "potentiometer" ? "grab" : hit ? "pointer" : "default";
+      });
+
+      dom.labCanvas.addEventListener("pointerleave", () => {
+        if (state.labRenderer) {
+          state.labRenderer.setHoveredComponent(null);
+        }
+        dom.labCanvas.style.cursor = "default";
+      });
+
+      dom.labCanvas.addEventListener("pointerup", stopCanvasDrag);
+      dom.labCanvas.addEventListener("pointercancel", stopCanvasDrag);
+      dom.labCanvas.addEventListener("lostpointercapture", stopCanvasDrag);
+
+      dom.labCanvas.addEventListener("wheel", (e) => {
+        if (!state.labRenderer) return;
+        const hit = state.labRenderer.getComponentAt(e.clientX, e.clientY);
+        if (hit === "potentiometer" || hit === "cyclotron") {
+          e.preventDefault();
+          const step = e.shiftKey ? 0.1 : 0.5;
+          const dir = e.deltaY < 0 ? 1 : -1;
+          setPotentiometerValue(state.potentiometerValue + dir * step);
+        }
+      }, { passive: false });
+    }
 
     dom.lockBtn.addEventListener("click", handleLockAttempt);
 
@@ -473,6 +612,13 @@
       lastTime = now;
 
       if (state.activeScreen === "game") {
+        if (state.heldKeys.has("inc") || state.heldKeys.has("dec")) {
+          const dir = (state.heldKeys.has("inc") ? 1 : 0) - (state.heldKeys.has("dec") ? 1 : 0);
+          if (dir !== 0) {
+            const rate = state.shiftHeld ? 26 : 8;
+            setPotentiometerValue(state.potentiometerValue + dir * rate * dt);
+          }
+        }
         state.driftPhase += dt * 1.2;
         renderTelemetry();
         if (state.labRenderer) {

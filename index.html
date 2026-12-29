@@ -7,13 +7,172 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <main class="app-shell">
+  <div class="lab-backdrop" aria-hidden="true"></div>
+
+  <!-- MAIN MENU SCREEN -->
+  <section id="menu-screen" class="menu-screen" aria-label="Main Menu">
+    <div class="menu-card">
+      <div class="menu-topbar">
+        <span class="facility-badge">SECTOR 7 // RADIOMETRIC LAB</span>
+        <span class="system-status"><span class="status-dot"></span> CORE ONLINE</span>
+      </div>
+
+      <div class="menu-hero">
+        <img
+          src="assets/sprites/isotope-core.svg"
+          alt=""
+          class="menu-emblem"
+          aria-hidden="true"
+        />
+        <div>
+          <p class="eyebrow">CALIBRATION &amp; FLUX EQUILIBRIUM TERMINAL</p>
+          <h1 class="menu-title">Isotope Potentiometer</h1>
+        </div>
+      </div>
+
+      <nav class="menu-nav" aria-label="Primary Lab Navigation">
+        <button id="btn-play" class="menu-btn menu-btn-primary" type="button" data-menu-index="0">
+          <span class="menu-key">01</span>
+          <span class="menu-label">Play</span>
+          <span class="menu-arrow">→</span>
+        </button>
+        <button id="btn-levels" class="menu-btn" type="button" data-menu-index="1">
+          <span class="menu-key">02</span>
+          <span class="menu-label">Level Selection</span>
+          <span class="menu-arrow">→</span>
+        </button>
+        <button id="btn-instructions" class="menu-btn" type="button" data-menu-index="2">
+          <span class="menu-key">03</span>
+          <span class="menu-label">Instructions</span>
+          <span class="menu-arrow">→</span>
+        </button>
+        <button id="btn-settings" class="menu-btn" type="button" data-menu-index="3">
+          <span class="menu-key">04</span>
+          <span class="menu-label">Settings</span>
+          <span class="menu-arrow">→</span>
+        </button>
+        <button id="btn-exit" class="menu-btn menu-btn-danger" type="button" data-menu-index="4">
+          <span class="menu-key">05</span>
+          <span class="menu-label">Exit</span>
+          <span class="menu-arrow">×</span>
+        </button>
+      </nav>
+
+      <p class="menu-footer-hint">
+        Use <strong>Mouse</strong> or <strong>↑ / ↓</strong> + <strong>Enter</strong> (or keys <strong>1–5</strong>) to navigate.
+      </p>
+    </div>
+
+    <!-- LEVEL SELECTION PANEL -->
+    <div id="levels-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">ISOTOPE DIRECTORY</p>
+            <h2 id="levels-title">Level Selection</h2>
+          </div>
+          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
+        </div>
+        <div id="level-select-grid" class="level-select-grid"></div>
+      </div>
+    </div>
+
+    <!-- INSTRUCTIONS PANEL -->
+    <div id="instructions-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">STANDARD OPERATING PROCEDURE</p>
+            <h2 id="instructions-title">Lab Instructions</h2>
+          </div>
+          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
+        </div>
+        <div class="instructions-body">
+          <div class="instruction-item">
+            <h3>1. Objective</h3>
+            <p>Match the <strong>Measured Potential (mV)</strong> to each isotope's <strong>Target Potential</strong> within its allowed tolerance window, then press <strong>Lock Calibration</strong>.</p>
+          </div>
+          <div class="instruction-item">
+            <h3>2. Potentiometer Controls</h3>
+            <ul>
+              <li><strong>Mouse:</strong> Drag the rotary potentiometer dial or adjust the fine-tuning slider.</li>
+              <li><strong>Keyboard:</strong> Focus the dial and press <code>←</code> / <code>→</code> (or <code>↑</code> / <code>↓</code>) for <code>0.1 mV</code> steps, or hold <code>Shift</code> for <code>1.0 mV</code> steps.</li>
+            </ul>
+          </div>
+          <div class="instruction-item">
+            <h3>3. Thermal Drift</h3>
+            <p>Higher-tier isotopes oscillate over time. Watch the live readout and lock calibration when the status badge turns <strong>IN RANGE</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PANEL -->
+    <div id="settings-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">TERMINAL CONFIGURATION</p>
+            <h2 id="settings-title">Settings</h2>
+          </div>
+          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <div>
+              <strong>Laboratory Audio</strong>
+              <p class="setting-desc">Synthesized dial clicks, lock chimes, and warning tones.</p>
+            </div>
+            <button id="setting-audio-btn" class="btn btn-secondary" type="button" aria-pressed="true">ON</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Lab Grid Overlay</strong>
+              <p class="setting-desc">Display subtle telemetry grid lines in the background.</p>
+            </div>
+            <button id="setting-grid-btn" class="btn btn-secondary" type="button" aria-pressed="true">ON</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <strong>Reset Calibration Progress</strong>
+              <p class="setting-desc">Clear all locked isotope levels and return to Level 1.</p>
+            </div>
+            <button id="setting-reset-btn" class="btn btn-secondary" type="button">Reset All</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXIT / STANDBY PANEL -->
+    <div id="exit-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+      <div class="modal-card modal-compact">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">SHUTDOWN SEQUENCE</p>
+            <h2 id="exit-title">Lab Terminal Standby</h2>
+          </div>
+        </div>
+        <p class="level-desc">
+          All active potentiometer circuits have been placed in safe standby mode. You may close this browser tab or reinitialize the terminal.
+        </p>
+        <div class="exit-actions">
+          <button id="btn-reenter" class="btn btn-primary" type="button">Reinitialize Terminal</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME INTERFACE -->
+  <main id="game-screen" class="app-shell hidden" aria-label="Calibration Workspace">
     <header class="app-header">
       <div>
         <p class="eyebrow">RADIOMETRIC CALIBRATION UNIT</p>
         <h1>Isotope Potentiometer</h1>
       </div>
       <div class="header-controls">
+        <button id="menu-btn" class="btn btn-secondary" type="button">
+          Main Menu
+        </button>
         <button id="audio-toggle" class="btn btn-secondary" type="button" aria-pressed="true">
           Sound: ON
         </button>

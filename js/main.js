@@ -12,12 +12,38 @@
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
-    isDraggingDial: false
+    isDraggingDial: false,
+    activeScreen: "menu",
+    activeModal: null,
+    lastFocusedBeforeModal: null,
+    gridEnabled: true
   };
 
   const dom = {};
 
   function cacheDom() {
+    dom.menuScreen = document.getElementById("menu-screen");
+    dom.gameScreen = document.getElementById("game-screen");
+
+    dom.menuButtons = Array.from(document.querySelectorAll(".menu-nav .menu-btn"));
+    dom.btnPlay = document.getElementById("btn-play");
+    dom.btnLevels = document.getElementById("btn-levels");
+    dom.btnInstructions = document.getElementById("btn-instructions");
+    dom.btnSettings = document.getElementById("btn-settings");
+    dom.btnExit = document.getElementById("btn-exit");
+
+    dom.levelsPanel = document.getElementById("levels-panel");
+    dom.instructionsPanel = document.getElementById("instructions-panel");
+    dom.settingsPanel = document.getElementById("settings-panel");
+    dom.exitPanel = document.getElementById("exit-panel");
+    dom.levelSelectGrid = document.getElementById("level-select-grid");
+
+    dom.settingAudioBtn = document.getElementById("setting-audio-btn");
+    dom.settingGridBtn = document.getElementById("setting-grid-btn");
+    dom.settingResetBtn = document.getElementById("setting-reset-btn");
+    dom.btnReenter = document.getElementById("btn-reenter");
+    dom.menuBtn = document.getElementById("menu-btn");
+
     dom.hudLevel = document.getElementById("hud-level");
     dom.hudIsotope = document.getElementById("hud-isotope");
     dom.hudTarget = document.getElementById("hud-target");
@@ -59,6 +85,86 @@
     if (!level) return state.potentiometerValue;
     const driftOffset = Math.sin(state.driftPhase) * (level.drift || 0) * 5;
     return clamp(state.potentiometerValue + driftOffset, MIN_VAL, MAX_VAL);
+  }
+
+  function showScreen(screenName) {
+    closeModal();
+    state.activeScreen = screenName;
+    if (screenName === "game") {
+      dom.menuScreen.classList.add("hidden");
+      dom.gameScreen.classList.remove("hidden");
+      renderLevel();
+      dom.dialContainer.focus();
+    } else {
+      dom.gameScreen.classList.add("hidden");
+      dom.menuScreen.classList.remove("hidden");
+      dom.btnPlay.focus();
+    }
+  }
+
+  function openModal(modalEl, triggerEl) {
+    closeModal(false);
+    state.lastFocusedBeforeModal = triggerEl || document.activeElement;
+    state.activeModal = modalEl;
+    modalEl.classList.remove("hidden");
+
+    const focusTarget = modalEl.querySelector("button, [tabindex]");
+    if (focusTarget) {
+      focusTarget.focus();
+    }
+  }
+
+  function closeModal(restoreFocus = true) {
+    if (!state.activeModal) return;
+    state.activeModal.classList.add("hidden");
+    state.activeModal = null;
+    if (restoreFocus && state.lastFocusedBeforeModal) {
+      state.lastFocusedBeforeModal.focus();
+      state.lastFocusedBeforeModal = null;
+    }
+  }
+
+  function renderLevelSelection() {
+    dom.levelSelectGrid.innerHTML = "";
+    state.levels.forEach((level, idx) => {
+      const isLocked = state.lockedLevels.has(level.id);
+      const tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "level-tile";
+      tile.innerHTML = `
+        <div class="level-tile-top">
+          <span>LEVEL ${level.id} // ${level.isotope}</span>
+          <span style="color: ${isLocked ? "var(--success)" : "var(--text-muted)"}">
+            ${isLocked ? "CALIBRATED" : "PENDING"}
+          </span>
+        </div>
+        <div class="level-tile-name">${level.name}</div>
+        <div class="level-tile-meta">
+          Target: ${level.targetVoltage.toFixed(1)} mV (±${level.tolerance.toFixed(1)} mV)
+        </div>
+      `;
+      tile.addEventListener("click", () => {
+        global.IsotopeAudio.playTick(50);
+        state.currentLevelIndex = idx;
+        showScreen("game");
+        dom.feedbackLog.textContent = `Loaded Level ${level.id}: ${level.name}.`;
+      });
+      dom.levelSelectGrid.appendChild(tile);
+    });
+  }
+
+  function syncAudioUI() {
+    const enabled = global.IsotopeAudio.enabled;
+    dom.audioToggle.textContent = enabled ? "Sound: ON" : "Sound: OFF";
+    dom.audioToggle.setAttribute("aria-pressed", String(enabled));
+    dom.settingAudioBtn.textContent = enabled ? "ON" : "OFF";
+    dom.settingAudioBtn.setAttribute("aria-pressed", String(enabled));
+  }
+
+  function syncGridUI() {
+    document.body.classList.toggle("no-grid", !state.gridEnabled);
+    dom.settingGridBtn.textContent = state.gridEnabled ? "ON" : "OFF";
+    dom.settingGridBtn.setAttribute("aria-pressed", String(state.gridEnabled));
   }
 
   function setPotentiometerValue(nextVal, playAudio = true) {
@@ -155,6 +261,15 @@
     }
   }
 
+  function resetAllProgress() {
+    state.lockedLevels.clear();
+    state.currentLevelIndex = 0;
+    setPotentiometerValue(0, false);
+    renderLevel();
+    renderLevelSelection();
+    dom.feedbackLog.textContent = "System reset. Ready for Level 1 calibration.";
+  }
+
   function updateDialFromPointer(clientX, clientY) {
     const rect = dom.dialContainer.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -168,7 +283,121 @@
     setPotentiometerValue(value);
   }
 
-  function bindEvents() {
+  function bindMenuEvents() {
+    dom.btnPlay.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(60);
+      showScreen("game");
+    });
+
+    dom.btnLevels.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(50);
+      renderLevelSelection();
+      openModal(dom.levelsPanel, dom.btnLevels);
+    });
+
+    dom.btnInstructions.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(50);
+      openModal(dom.instructionsPanel, dom.btnInstructions);
+    });
+
+    dom.btnSettings.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(50);
+      syncAudioUI();
+      syncGridUI();
+      openModal(dom.settingsPanel, dom.btnSettings);
+    });
+
+    dom.btnExit.addEventListener("click", () => {
+      global.IsotopeAudio.playTone(220, 0.14, "sine", 0.05);
+      openModal(dom.exitPanel, dom.btnExit);
+      global.close();
+    });
+
+    dom.btnReenter.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(70);
+      closeModal(true);
+    });
+
+    dom.menuBtn.addEventListener("click", () => {
+      global.IsotopeAudio.playTick(40);
+      showScreen("menu");
+    });
+
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        global.IsotopeAudio.playTick(35);
+        closeModal(true);
+      });
+    });
+
+    document.querySelectorAll(".modal-overlay").forEach((overlay) => {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay && overlay !== dom.exitPanel) {
+          closeModal(true);
+        }
+      });
+    });
+
+    dom.settingAudioBtn.addEventListener("click", () => {
+      global.IsotopeAudio.setEnabled(!global.IsotopeAudio.enabled);
+      syncAudioUI();
+      global.IsotopeAudio.playTick(60);
+    });
+
+    dom.settingGridBtn.addEventListener("click", () => {
+      state.gridEnabled = !state.gridEnabled;
+      syncGridUI();
+      global.IsotopeAudio.playTick(50);
+    });
+
+    dom.settingResetBtn.addEventListener("click", () => {
+      resetAllProgress();
+      global.IsotopeAudio.playTone(300, 0.12, "triangle", 0.05);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (state.activeModal) {
+          e.preventDefault();
+          closeModal(true);
+          return;
+        }
+        if (state.activeScreen === "game") {
+          e.preventDefault();
+          showScreen("menu");
+          return;
+        }
+      }
+
+      if (state.activeScreen !== "menu" || state.activeModal) {
+        return;
+      }
+
+      const activeIdx = dom.menuButtons.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const nextIdx = activeIdx >= 0 ? (activeIdx + 1) % dom.menuButtons.length : 0;
+        dom.menuButtons[nextIdx].focus();
+        global.IsotopeAudio.playTick(40);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prevIdx = activeIdx >= 0
+          ? (activeIdx - 1 + dom.menuButtons.length) % dom.menuButtons.length
+          : dom.menuButtons.length - 1;
+        dom.menuButtons[prevIdx].focus();
+        global.IsotopeAudio.playTick(40);
+      } else if (["1", "2", "3", "4", "5"].includes(e.key)) {
+        const targetBtn = dom.menuButtons[Number(e.key) - 1];
+        if (targetBtn) {
+          e.preventDefault();
+          targetBtn.focus();
+          targetBtn.click();
+        }
+      }
+    });
+  }
+
+  function bindGameEvents() {
     dom.slider.addEventListener("input", (e) => {
       setPotentiometerValue(parseFloat(e.target.value));
     });
@@ -217,36 +446,34 @@
       }
     });
 
-    dom.resetBtn.addEventListener("click", () => {
-      state.lockedLevels.clear();
-      state.currentLevelIndex = 0;
-      setPotentiometerValue(0, false);
-      renderLevel();
-      dom.feedbackLog.textContent = "System reset. Ready for Level 1 calibration.";
-    });
+    dom.resetBtn.addEventListener("click", resetAllProgress);
 
     dom.audioToggle.addEventListener("click", () => {
-      const next = !global.IsotopeAudio.enabled;
-      global.IsotopeAudio.setEnabled(next);
-      dom.audioToggle.textContent = next ? "Sound: ON" : "Sound: OFF";
-      dom.audioToggle.setAttribute("aria-pressed", String(next));
+      global.IsotopeAudio.setEnabled(!global.IsotopeAudio.enabled);
+      syncAudioUI();
     });
   }
 
   function startDriftLoop() {
     setInterval(() => {
-      state.driftPhase += 0.12;
-      renderTelemetry();
+      if (state.activeScreen === "game") {
+        state.driftPhase += 0.12;
+        renderTelemetry();
+      }
     }, 100);
   }
 
   async function init() {
     cacheDom();
     state.levels = await global.IsotopeLevels.loadLevels();
-    bindEvents();
+    bindMenuEvents();
+    bindGameEvents();
+    syncAudioUI();
+    syncGridUI();
     setPotentiometerValue(0, false);
     renderLevel();
     startDriftLoop();
+    dom.btnPlay.focus();
   }
 
   document.addEventListener("DOMContentLoaded", init);

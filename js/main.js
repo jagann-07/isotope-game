@@ -4,10 +4,12 @@
 (function (global) {
   const MIN_VAL = 0;
   const MAX_VAL = 100;
+  const STORAGE_KEY = "isotope_potentiometer_progress_v1";
 
   const state = {
     levels: [],
     currentLevelIndex: 0,
+    unlockedLevelCount: 1,
     potentiometerValue: 0,
     totalResistanceK: 10,
     motorA: { enabled: true, direction: 1 },
@@ -204,31 +206,63 @@
     }
   }
 
+  function saveProgress() {
+    try {
+      const payload = {
+        unlockedLevelCount: state.unlockedLevelCount,
+        lockedLevels: Array.from(state.lockedLevels)
+      };
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (_err) {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
+  function loadProgress() {
+    try {
+      const raw = global.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.lockedLevels)) {
+        state.lockedLevels = new Set(data.lockedLevels);
+      }
+      if (typeof data.unlockedLevelCount === "number" && data.unlockedLevelCount >= 1) {
+        state.unlockedLevelCount = Math.min(state.levels.length || 5, Math.floor(data.unlockedLevelCount));
+      }
+    } catch (_err) {
+      // Ignore malformed storage data
+    }
+  }
+
   function renderLevelSelection() {
     dom.levelSelectGrid.innerHTML = "";
     state.levels.forEach((level, idx) => {
+      const isUnlocked = idx < state.unlockedLevelCount;
       const isLocked = state.lockedLevels.has(level.id);
       const tile = document.createElement("button");
       tile.type = "button";
       tile.className = "level-tile";
+      tile.disabled = !isUnlocked;
+      const statusText = isLocked ? "CALIBRATED" : isUnlocked ? "PENDING" : "LOCKED";
+      const statusColor = isLocked ? "var(--success)" : isUnlocked ? "var(--accent)" : "var(--text-muted)";
       tile.innerHTML = `
         <div class="level-tile-top">
           <span>LEVEL ${level.id} // ${level.isotope}</span>
-          <span style="color: ${isLocked ? "var(--success)" : "var(--text-muted)"}">
-            ${isLocked ? "CALIBRATED" : "PENDING"}
-          </span>
+          <span style="color: ${statusColor}">${statusText}</span>
         </div>
         <div class="level-tile-name">${level.name}</div>
         <div class="level-tile-meta">
           Target: ${level.targetVoltage.toFixed(1)} mV (±${level.tolerance.toFixed(1)} mV)
         </div>
       `;
-      tile.addEventListener("click", () => {
-        global.IsotopeAudio.playTick(50);
-        state.currentLevelIndex = idx;
-        showScreen("game");
-        dom.feedbackLog.textContent = `Loaded Level ${level.id}: ${level.name}.`;
-      });
+      if (isUnlocked) {
+        tile.addEventListener("click", () => {
+          global.IsotopeAudio.playTick(50);
+          state.currentLevelIndex = idx;
+          showScreen("game");
+          dom.feedbackLog.textContent = `Loaded Level ${level.id}: ${level.name}.`;
+        });
+      }
       dom.levelSelectGrid.appendChild(tile);
     });
   }
@@ -286,7 +320,9 @@
     dom.levelDesc.textContent = level.description;
 
     dom.prevBtn.disabled = state.currentLevelIndex === 0;
-    dom.nextBtn.disabled = state.currentLevelIndex === state.levels.length - 1;
+    dom.nextBtn.disabled =
+      state.currentLevelIndex >= state.levels.length - 1 ||
+      state.currentLevelIndex + 1 >= state.unlockedLevelCount;
 
     renderTelemetry();
   }
@@ -480,6 +516,10 @@
     }
 
     state.lockedLevels.add(level.id);
+    if (state.currentLevelIndex + 1 < state.levels.length) {
+      state.unlockedLevelCount = Math.max(state.unlockedLevelCount, state.currentLevelIndex + 2);
+    }
+    saveProgress();
     global.IsotopeAudio.playLock();
     if (state.labRenderer) {
       state.labRenderer.triggerLevelComplete();
@@ -514,9 +554,15 @@
   function resetAllProgress() {
     state.lockedLevels.clear();
     state.currentLevelIndex = 0;
+    state.unlockedLevelCount = 1;
     state.coreStage = 0;
     state.integrity = 100;
     state.failed = false;
+    try {
+      global.localStorage.removeItem(STORAGE_KEY);
+    } catch (_err) {
+      // Ignore storage errors
+    }
     if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
     if (dom.completeOverlay) dom.completeOverlay.classList.add("hidden");
     setPotentiometerValue(0, false);
@@ -984,6 +1030,7 @@
   async function init() {
     cacheDom();
     state.levels = await global.IsotopeLevels.loadLevels();
+    loadProgress();
     if (dom.labCanvas && global.LabCanvasRenderer) {
       state.labRenderer = new global.LabCanvasRenderer(dom.labCanvas);
       state.labRenderer.onHazardHit = (damage, type) => {

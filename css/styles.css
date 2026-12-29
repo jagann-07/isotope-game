@@ -265,6 +265,13 @@ body.no-grid .lab-backdrop {
   transform: translateY(-2px);
 }
 
+.level-tile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .level-tile-top {
   display: flex;
   justify-content: space-between;

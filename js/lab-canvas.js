@@ -50,6 +50,8 @@
       }));
       this.decayParticles = [];
       this.emissionTimer = 0;
+      this.hitFlashTimer = 0;
+      this.onHazardHit = null;
 
       this.handleResize = this.resize.bind(this);
       this.observer = new ResizeObserver(this.handleResize);
@@ -167,6 +169,9 @@
       if (this.pulseTimer > 0) {
         this.pulseTimer = Math.max(0, this.pulseTimer - dt);
       }
+      if (this.hitFlashTimer > 0) {
+        this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      }
 
       // Independent motor inertia, friction damping, rotation, and linear actuator movement
       const isZeroFriction = this.state.frictionMode === "zero";
@@ -238,6 +243,18 @@
 
         dp.x += dp.vx * dt;
         dp.y += dp.vy * dt;
+
+        // Collision detection: hazard particles striking central potentiometer
+        const potDist = Math.hypot(dp.x - 400, dp.y - 326);
+        if (!this.state.isLocked && dp.age > 0.35 && potDist < 56 + dp.size) {
+          this.hitFlashTimer = 0.25;
+          const damage = dp.type === "alpha" ? 8 : dp.type === "beta" ? 5 : 3;
+          if (typeof this.onHazardHit === "function") {
+            this.onHazardHit(damage, dp.type);
+          }
+          this.decayParticles.splice(i, 1);
+          continue;
+        }
 
         // Bounce cleanly off laboratory boundaries
         if (dp.x - dp.size < BOUNDS.left) {
@@ -549,8 +566,12 @@
       const sweep = endAngle - startAngle;
 
       // Console base
-      ctx.fillStyle = "#0f172a";
-      ctx.strokeStyle = this.hoveredComponent === "potentiometer" ? "#7dd3fc" : "#475569";
+      ctx.fillStyle = this.hitFlashTimer > 0 ? "#450a0a" : "#0f172a";
+      ctx.strokeStyle = this.hitFlashTimer > 0
+        ? "#f43f5e"
+        : this.hoveredComponent === "potentiometer"
+          ? "#7dd3fc"
+          : "#475569";
       ctx.lineWidth = this.hoveredComponent === "potentiometer" ? 3.5 : 3;
       ctx.beginPath();
       ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);

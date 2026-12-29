@@ -13,6 +13,8 @@
     motorA: { enabled: true, direction: 1 },
     motorB: { enabled: true, direction: 1 },
     frictionMode: "high",
+    integrity: 100,
+    failed: false,
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
@@ -80,6 +82,8 @@
     dom.completeSummary = document.getElementById("complete-summary");
     dom.completeNextBtn = document.getElementById("complete-next-btn");
     dom.completeCloseBtn = document.getElementById("complete-close-btn");
+    dom.failOverlay = document.getElementById("fail-overlay");
+    dom.retryLevelBtn = document.getElementById("retry-level-btn");
 
     dom.levelName = document.getElementById("level-name");
     dom.levelDesc = document.getElementById("level-desc");
@@ -351,7 +355,7 @@
       dom.hudMotorSpeeds.textContent = `A: ${rpmA} | B: ${rpmB} RPM`;
       dom.hudFrictionState.textContent = `${state.frictionMode.toUpperCase()} (${isZeroFriction ? "98%" : "62%"})`;
       dom.hudFrictionMatch.textContent = frictionMatched ? "Matches Target" : `Need ${requiredFriction.toUpperCase()}`;
-      dom.hudParticles.textContent = `${particleCount} active`;
+      dom.hudParticles.textContent = `${particleCount} active · Shield ${state.integrity}%`;
       dom.hudProgressText.textContent = `${doneCount} / ${totalLevels} Calibrated (${pctDone}%)`;
       dom.hudProgressFill.style.width = `${pctDone}%`;
 
@@ -872,6 +876,19 @@
       }
     });
 
+    if (dom.retryLevelBtn) {
+      dom.retryLevelBtn.addEventListener("click", () => {
+        state.integrity = 100;
+        state.failed = false;
+        if (dom.failOverlay) dom.failOverlay.classList.add("hidden");
+        if (state.labRenderer) {
+          state.labRenderer.decayParticles = [];
+        }
+        renderTelemetry();
+        dom.feedbackLog.textContent = "Shielding restored to 100%. Resume calibration.";
+      });
+    }
+
     if (dom.completeCloseBtn && dom.completeNextBtn) {
       dom.completeCloseBtn.addEventListener("click", () => {
         dom.completeOverlay.classList.add("hidden");
@@ -927,6 +944,19 @@
     state.levels = await global.IsotopeLevels.loadLevels();
     if (dom.labCanvas && global.LabCanvasRenderer) {
       state.labRenderer = new global.LabCanvasRenderer(dom.labCanvas);
+      state.labRenderer.onHazardHit = (damage, type) => {
+        if (state.failed || state.activeScreen !== "game") return;
+        state.integrity = Math.max(0, state.integrity - damage);
+        global.IsotopeAudio.playError();
+        if (state.integrity <= 0) {
+          state.failed = true;
+          if (dom.failOverlay) dom.failOverlay.classList.remove("hidden");
+          dom.feedbackLog.textContent = `Containment breach caused by ${type} decay hazard!`;
+        } else {
+          dom.feedbackLog.textContent = `Hazard hit (${type}): shielding at ${state.integrity}%.`;
+        }
+        renderTelemetry();
+      };
     }
     bindMenuEvents();
     bindGameEvents();

@@ -515,6 +515,14 @@
       const pistonX = cx + Math.sin(motor.pistonPhase) * 26 * activeRatio;
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(cx - trackW / 2, cy + 38, trackW, 8);
+
+      // Friction damper obstacle pads (clamp inward on HIGH friction, retract on ZERO)
+      const isZeroFriction = this.state.frictionMode === "zero";
+      const padInset = isZeroFriction ? 2 : 12;
+      ctx.fillStyle = isZeroFriction ? "rgba(56, 189, 248, 0.35)" : "rgba(250, 204, 21, 0.85)";
+      ctx.fillRect(cx - trackW / 2, cy + 36, padInset, 12);
+      ctx.fillRect(cx + trackW / 2 - padInset, cy + 36, padInset, 12);
+
       ctx.fillStyle = motorColor;
       ctx.fillRect(pistonX - 8, cy + 37, 16, 10);
 

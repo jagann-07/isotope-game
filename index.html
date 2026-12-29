@@ -252,6 +252,23 @@
 
         <div class="isotope-stage" id="isotope-stage">
           <canvas id="lab-canvas" tabindex="0" aria-label="Isotope Laboratory Cyclotron Chamber"></canvas>
+          <div id="level-complete-overlay" class="level-complete-overlay hidden" role="status" aria-live="polite">
+            <div class="complete-card">
+              <div class="complete-check">✓</div>
+              <h3 id="complete-title">Calibration Complete!</h3>
+              <p id="complete-summary" class="level-desc">Cs-137 stabilized and locked.</p>
+              <div class="complete-actions">
+                <button id="complete-next-btn" class="btn btn-primary" type="button">Next Level</button>
+                <button id="complete-close-btn" class="btn btn-secondary" type="button">Continue</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tutorial-checklist" class="tutorial-checklist" aria-label="Calibration Chamber Steps">
+          <span id="step-align" class="tut-step">○ 1. Align voltage to target (±tolerance)</span>
+          <span id="step-friction" class="tut-step">○ 2. Match required friction state (Key: F)</span>
+          <span id="step-lock" class="tut-step">○ 3. Press Lock Calibration (or Space)</span>
         </div>
 
         <div class="level-nav">

@@ -71,6 +71,16 @@
     dom.hudProgressFill = document.getElementById("hud-progress-fill");
     dom.missionStrip = document.getElementById("mission-strip");
 
+    dom.stepAlign = document.getElementById("step-align");
+    dom.stepFriction = document.getElementById("step-friction");
+    dom.stepLock = document.getElementById("step-lock");
+
+    dom.completeOverlay = document.getElementById("level-complete-overlay");
+    dom.completeTitle = document.getElementById("complete-title");
+    dom.completeSummary = document.getElementById("complete-summary");
+    dom.completeNextBtn = document.getElementById("complete-next-btn");
+    dom.completeCloseBtn = document.getElementById("complete-close-btn");
+
     dom.levelName = document.getElementById("level-name");
     dom.levelDesc = document.getElementById("level-desc");
     dom.statusBadge = document.getElementById("status-badge");
@@ -310,6 +320,15 @@
       dom.frictionReqText.innerHTML = `Required for level: <strong>${requiredFriction.toUpperCase()} FRICTION</strong> (${frictionMatched ? "Matched" : "Mismatch"})`;
     }
 
+    if (dom.stepAlign) {
+      dom.stepAlign.classList.toggle("done", inTolerance || isLocked);
+      dom.stepAlign.textContent = `${inTolerance || isLocked ? "✓" : "○"} 1. Align voltage to ${level.targetVoltage.toFixed(1)} mV (±${level.tolerance.toFixed(1)} mV)`;
+      dom.stepFriction.classList.toggle("done", frictionMatched || isLocked);
+      dom.stepFriction.textContent = `${frictionMatched || isLocked ? "✓" : "○"} 2. Match ${requiredFriction.toUpperCase()} friction (Key: F)`;
+      dom.stepLock.classList.toggle("done", isLocked);
+      dom.stepLock.textContent = `${isLocked ? "✓" : "○"} 3. Lock Calibration (or Space)`;
+    }
+
     if (dom.hudVoltageSplit) {
       const rpmA = state.labRenderer ? Math.abs(state.labRenderer.getMotorRpm("A")) : 0;
       const rpmB = state.labRenderer ? Math.abs(state.labRenderer.getMotorRpm("B")) : 0;
@@ -412,8 +431,19 @@
 
     state.lockedLevels.add(level.id);
     global.IsotopeAudio.playLock();
+    if (state.labRenderer) {
+      state.labRenderer.triggerLevelComplete();
+    }
     dom.feedbackLog.textContent = `${level.isotope} locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction.`;
     renderTelemetry();
+
+    if (dom.completeOverlay) {
+      const isLast = state.currentLevelIndex === state.levels.length - 1;
+      dom.completeTitle.textContent = `${level.isotope} Calibrated!`;
+      dom.completeSummary.textContent = `Locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction (${state.lockedLevels.size}/${state.levels.length} complete).`;
+      dom.completeNextBtn.textContent = isLast ? "Return to Menu" : "Next Level";
+      dom.completeOverlay.classList.remove("hidden");
+    }
   }
 
   function setFrictionMode(mode) {
@@ -811,6 +841,7 @@
 
     dom.prevBtn.addEventListener("click", () => {
       if (state.currentLevelIndex > 0) {
+        if (dom.completeOverlay) dom.completeOverlay.classList.add("hidden");
         state.currentLevelIndex -= 1;
         renderLevel();
         dom.feedbackLog.textContent = `Switched to ${getCurrentLevel().name}.`;
@@ -819,11 +850,28 @@
 
     dom.nextBtn.addEventListener("click", () => {
       if (state.currentLevelIndex < state.levels.length - 1) {
+        if (dom.completeOverlay) dom.completeOverlay.classList.add("hidden");
         state.currentLevelIndex += 1;
         renderLevel();
         dom.feedbackLog.textContent = `Switched to ${getCurrentLevel().name}.`;
       }
     });
+
+    if (dom.completeCloseBtn && dom.completeNextBtn) {
+      dom.completeCloseBtn.addEventListener("click", () => {
+        dom.completeOverlay.classList.add("hidden");
+      });
+      dom.completeNextBtn.addEventListener("click", () => {
+        dom.completeOverlay.classList.add("hidden");
+        if (state.currentLevelIndex < state.levels.length - 1) {
+          state.currentLevelIndex += 1;
+          renderLevel();
+          dom.feedbackLog.textContent = `Switched to ${getCurrentLevel().name}.`;
+        } else {
+          showScreen("menu");
+        }
+      });
+    }
 
     dom.resetBtn.addEventListener("click", resetAllProgress);
 

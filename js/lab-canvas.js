@@ -97,6 +97,11 @@
       this.spawnDecayBurst(10);
     }
 
+    triggerLevelComplete() {
+      this.pulseTimer = 0.85;
+      this.spawnDecayBurst(24);
+    }
+
     spawnDecayParticle() {
       if (this.decayParticles.length >= 64) return;
       const angle = Math.random() * Math.PI * 2;

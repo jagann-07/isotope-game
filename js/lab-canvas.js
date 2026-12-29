@@ -51,7 +51,24 @@
       this.decayParticles = [];
       this.emissionTimer = 0;
       this.hitFlashTimer = 0;
+      this.catchFlashTimer = 0;
       this.onHazardHit = null;
+      this.onIsotopeCatch = null;
+
+      // Playable lab collector character
+      this.player = {
+        x: 400,
+        y: 392,
+        w: 44,
+        h: 34,
+        vx: 0,
+        speed: 320,
+        facing: 1,
+        targetX: null,
+        caughtCount: 0
+      };
+      this.catchableIsotopes = [];
+      this.isotopeSpawnTimer = 0;
 
       this.handleResize = this.resize.bind(this);
       this.observer = new ResizeObserver(this.handleResize);
@@ -164,6 +181,39 @@
       return deg;
     }
 
+    setPlayerMoveDir(dir) {
+      this.playerInputDir = dir;
+    }
+
+    setPlayerTargetX(clientX) {
+      const pt = this.clientToWorld(clientX, 0);
+      if (!pt) return;
+      this.player.targetX = Math.max(BOUNDS.left + 26, Math.min(BOUNDS.right - 26, pt.x));
+    }
+
+    clearPlayerTarget() {
+      this.player.targetX = null;
+    }
+
+    spawnCatchableIsotope() {
+      if (this.catchableIsotopes.length >= 8) return;
+      const spreadX = (Math.random() - 0.5) * 620;
+      const x = Math.max(BOUNDS.left + 24, Math.min(BOUNDS.right - 24, 400 + spreadX));
+      const isHazard = Math.random() < 0.18;
+      const roll = Math.random();
+      const value = isHazard ? 0 : roll < 0.25 ? 5.0 : roll < 0.7 ? 2.5 : 1.5;
+      this.catchableIsotopes.push({
+        x,
+        y: BOUNDS.top + 18,
+        vy: isHazard ? 115 : 85 + Math.random() * 45,
+        r: isHazard ? 11 : value >= 5 ? 13 : 10,
+        value,
+        isHazard,
+        color: isHazard ? "#f43f5e" : value >= 5 ? "#facc15" : "#4ade80",
+        label: isHazard ? "!" : `+${value.toFixed(1)}`
+      });
+    }
+
     step(dt) {
       this.time += dt;
       if (this.pulseTimer > 0) {
@@ -172,9 +222,70 @@
       if (this.hitFlashTimer > 0) {
         this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
       }
+      if (this.catchFlashTimer > 0) {
+        this.catchFlashTimer = Math.max(0, this.catchFlashTimer - dt);
+      }
+
+      // Move playable lab collector character
+      const isZeroFriction = this.state.frictionMode === "zero";
+      const moveSpeed = isZeroFriction ? 420 : 300;
+      if (this.playerInputDir) {
+        this.player.targetX = null;
+        this.player.vx = this.playerInputDir * moveSpeed;
+        this.player.facing = this.playerInputDir > 0 ? 1 : -1;
+      } else if (this.player.targetX !== null) {
+        const dx = this.player.targetX - this.player.x;
+        if (Math.abs(dx) > 4) {
+          this.player.vx = Math.sign(dx) * Math.min(moveSpeed, Math.abs(dx) * 8);
+          this.player.facing = dx > 0 ? 1 : -1;
+        } else {
+          this.player.vx = 0;
+        }
+      } else {
+        const stopDrag = isZeroFriction ? 0.9 : 12.0;
+        this.player.vx *= Math.exp(-stopDrag * dt);
+      }
+      this.player.x = Math.max(
+        BOUNDS.left + 26,
+        Math.min(BOUNDS.right - 26, this.player.x + this.player.vx * dt)
+      );
+
+      // Spawn and update catchable isotope orbs
+      this.isotopeSpawnTimer += dt;
+      if (this.isotopeSpawnTimer >= 1.15 && !this.state.isLocked) {
+        this.isotopeSpawnTimer = 0;
+        this.spawnCatchableIsotope();
+      }
+      for (let i = this.catchableIsotopes.length - 1; i >= 0; i--) {
+        const iso = this.catchableIsotopes[i];
+        iso.y += iso.vy * dt;
+
+        // Check catch collision with character's collector dish
+        const dx = iso.x - this.player.x;
+        const dy = iso.y - (this.player.y - 16);
+        if (Math.abs(dx) < 30 + iso.r && Math.abs(dy) < 18 + iso.r) {
+          if (iso.isHazard) {
+            this.hitFlashTimer = 0.25;
+            if (typeof this.onHazardHit === "function") {
+              this.onHazardHit(10, "volatile");
+            }
+          } else {
+            this.catchFlashTimer = 0.25;
+            this.player.caughtCount += 1;
+            if (typeof this.onIsotopeCatch === "function") {
+              this.onIsotopeCatch(iso.value);
+            }
+          }
+          this.catchableIsotopes.splice(i, 1);
+          continue;
+        }
+
+        if (iso.y - iso.r > BOUNDS.bottom) {
+          this.catchableIsotopes.splice(i, 1);
+        }
+      }
 
       // Independent motor inertia, friction damping, rotation, and linear actuator movement
-      const isZeroFriction = this.state.frictionMode === "zero";
       const rpmScale = isZeroFriction ? 1.0 : 0.68;
       const damping = isZeroFriction ? 0.45 : 9.0;
 
@@ -332,6 +443,8 @@
       this.drawTwinMotor(ctx, 138, 245, "MOTOR A", this.motors.A, "motorA");
       this.drawTwinMotor(ctx, 662, 245, "MOTOR B", this.motors.B, "motorB");
       this.drawCentralPotentiometer(ctx, 400, 326);
+      this.drawCatchableIsotopes(ctx);
+      this.drawPlayerCharacter(ctx);
       this.drawDecayParticles(ctx);
       this.drawPerimeterInstruments(ctx);
 
@@ -671,6 +784,88 @@
         cx,
         cy + r + 38
       );
+    }
+
+    drawCatchableIsotopes(ctx) {
+      for (const iso of this.catchableIsotopes) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = iso.color;
+        ctx.beginPath();
+        ctx.arc(iso.x, iso.y, iso.r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = iso.color;
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(iso.x, iso.y, iso.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#090d16";
+        ctx.font = "700 9px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(iso.label, iso.x, iso.y);
+        ctx.restore();
+      }
+    }
+
+    drawPlayerCharacter(ctx) {
+      const p = this.player;
+      const dishColor = this.catchFlashTimer > 0
+        ? "#4ade80"
+        : this.hitFlashTimer > 0
+          ? "#f43f5e"
+          : "#38bdf8";
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Magnetic collector dish above character
+      ctx.strokeStyle = dishColor;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, -18, 24, Math.PI * 0.12, Math.PI * 0.88);
+      ctx.stroke();
+
+      // Collector glow beam
+      ctx.fillStyle = this.catchFlashTimer > 0
+        ? "rgba(74, 222, 128, 0.28)"
+        : "rgba(56, 189, 248, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(-22, -16);
+      ctx.lineTo(22, -16);
+      ctx.lineTo(14, -4);
+      ctx.lineTo(-14, -4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Character chassis / lab suit
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = dishColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -6, 32, 24, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Visor eyes facing movement direction
+      ctx.fillStyle = "#e0f2fe";
+      const eyeX = p.facing * 4;
+      ctx.beginPath();
+      ctx.arc(eyeX - 5, 4, 2.5, 0, Math.PI * 2);
+      ctx.arc(eyeX + 5, 4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wheels / hover pads
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(-14, 18, 10, 5);
+      ctx.fillRect(4, 18, 10, 5);
+      ctx.restore();
     }
 
     drawDecayParticles(ctx) {

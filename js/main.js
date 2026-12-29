@@ -98,6 +98,7 @@
     dom.retryLevelBtn = document.getElementById("retry-level-btn");
     dom.failMenuBtn = document.getElementById("fail-menu-btn");
     dom.pauseBtn = document.getElementById("pause-btn");
+    dom.fullscreenBtn = document.getElementById("fullscreen-btn");
     dom.pauseOverlay = document.getElementById("pause-overlay");
     dom.resumeBtn = document.getElementById("resume-btn");
     dom.restartLevelBtn = document.getElementById("restart-level-btn");
@@ -188,6 +189,20 @@
     if (dom.pauseOverlay) {
       dom.pauseOverlay.classList.toggle("hidden", !state.paused);
     }
+    if (dom.fullscreenBtn) {
+      const updateFullscreenLabel = () => {
+        dom.fullscreenBtn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+      };
+      dom.fullscreenBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+      document.addEventListener("fullscreenchange", updateFullscreenLabel);
+    }
+
     if (dom.pauseBtn) {
       dom.pauseBtn.textContent = state.paused ? "Resume (P)" : "Pause (P)";
     }
@@ -212,6 +227,9 @@
     if (dom.pauseBtn) dom.pauseBtn.textContent = "Pause (P)";
     if (state.labRenderer) {
       state.labRenderer.decayParticles = [];
+      state.labRenderer.catchableIsotopes = [];
+      state.labRenderer.player.x = 400;
+      state.labRenderer.player.vx = 0;
     }
     setPotentiometerValue(0, false);
     renderLevel();
@@ -1013,6 +1031,7 @@
           }
           return;
         }
+        state.labRenderer.setPlayerTargetX(e.clientX);
         const hit = state.labRenderer.getComponentAt(e.clientX, e.clientY);
         state.labRenderer.setHoveredComponent(hit);
         dom.labCanvas.style.cursor = hit === "potentiometer" ? "grab" : hit ? "pointer" : "default";
@@ -1021,6 +1040,7 @@
       dom.labCanvas.addEventListener("pointerleave", () => {
         if (state.labRenderer) {
           state.labRenderer.setHoveredComponent(null);
+          state.labRenderer.clearPlayerTarget();
         }
         dom.labCanvas.style.cursor = "default";
       });
@@ -1060,6 +1080,20 @@
         dom.feedbackLog.textContent = `Switched to ${getCurrentLevel().name}.`;
       }
     });
+
+    if (dom.fullscreenBtn) {
+      const updateFullscreenLabel = () => {
+        dom.fullscreenBtn.textContent = document.fullscreenElement ? "Exit Fullscreen" : "Fullscreen";
+      };
+      dom.fullscreenBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+      document.addEventListener("fullscreenchange", updateFullscreenLabel);
+    }
 
     if (dom.pauseBtn) {
       dom.pauseBtn.addEventListener("click", () => setPaused(!state.paused));
@@ -1129,8 +1163,11 @@
         if (!state.failed && !state.lockedLevels.has(getCurrentLevel()?.id)) {
           state.levelElapsedSec += dt;
         }
-        if (state.heldKeys.has("inc") || state.heldKeys.has("dec")) {
-          const dir = (state.heldKeys.has("inc") ? 1 : 0) - (state.heldKeys.has("dec") ? 1 : 0);
+        const dir = (state.heldKeys.has("inc") ? 1 : 0) - (state.heldKeys.has("dec") ? 1 : 0);
+        if (state.labRenderer && document.activeElement === dom.labCanvas) {
+          state.labRenderer.setPlayerMoveDir(dir);
+        } else {
+          if (state.labRenderer) state.labRenderer.setPlayerMoveDir(0);
           if (dir !== 0) {
             const rate = state.shiftHeld ? 26 : 8;
             setPotentiometerValue(state.potentiometerValue + dir * rate * dt);
@@ -1154,6 +1191,13 @@
     loadProgress();
     if (dom.labCanvas && global.LabCanvasRenderer) {
       state.labRenderer = new global.LabCanvasRenderer(dom.labCanvas);
+      state.labRenderer.onIsotopeCatch = (amount) => {
+        if (state.failed || state.paused || state.activeScreen !== "game") return;
+        state.successfulActions += 1;
+        setPotentiometerValue(state.potentiometerValue + amount);
+        global.IsotopeAudio.playTone(587.33, 0.08, "sine", 0.06);
+        dom.feedbackLog.textContent = `Isotope caught! Potentiometer increased by +${amount.toFixed(1)} mV → ${state.potentiometerValue.toFixed(1)} mV.`;
+      };
       state.labRenderer.onHazardHit = (damage, type) => {
         if (state.failed || state.activeScreen !== "game") return;
         state.integrity = Math.max(0, state.integrity - damage);

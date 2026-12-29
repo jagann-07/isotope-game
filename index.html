@@ -2,457 +2,351 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Isotope Potentiometer</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G1553 – ISOTOPE POTENTIOMETER</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="lab-backdrop" aria-hidden="true"></div>
+  <main id="game-shell" aria-label="G1553 Isotope Potentiometer Container">
+    <div id="game-stage">
+      <canvas id="game-canvas" tabindex="0">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
 
-  <!-- MAIN MENU SCREEN -->
-  <section id="menu-screen" class="menu-screen" aria-label="Main Menu">
-    <div class="menu-card">
-      <div class="menu-topbar">
-        <span class="facility-badge">SECTOR 7 // RADIOMETRIC LAB</span>
-        <span class="system-status"><span class="status-dot"></span> CORE ONLINE</span>
-      </div>
+      <!-- UI Overlay Layer -->
+      <div id="ui-layer">
+        <!-- IN-GAME SCIENCE-FICTION HUD (Phase 6) -->
+        <div id="hud-overlay" class="hud-overlay is-hidden" aria-hidden="true">
+          <!-- Top Telemetry Rail -->
+          <header class="hud-top-bar">
+            <!-- Level & Voltage Cluster -->
+            <div class="hud-cluster hud-cluster-left">
+              <div class="hud-chip">
+                <span class="hud-label">LEVEL</span>
+                <span id="hud-level-badge" class="hud-val hud-val-cyan">CHAMBER 01</span>
+              </div>
 
-      <div class="menu-hero">
-        <img
-          src="assets/sprites/isotope-core.svg"
-          alt=""
-          class="menu-emblem"
-          aria-hidden="true"
-        />
-        <div>
-          <p class="eyebrow">CALIBRATION &amp; FLUX EQUILIBRIUM TERMINAL</p>
-          <h1 class="menu-title">Isotope Potentiometer</h1>
-        </div>
-      </div>
-
-      <nav class="menu-nav" aria-label="Primary Lab Navigation">
-        <button id="btn-play" class="menu-btn menu-btn-primary" type="button" data-menu-index="0">
-          <span class="menu-key">01</span>
-          <span class="menu-label">Play</span>
-          <span class="menu-arrow">→</span>
-        </button>
-        <button id="btn-levels" class="menu-btn" type="button" data-menu-index="1">
-          <span class="menu-key">02</span>
-          <span class="menu-label">Level Selection</span>
-          <span class="menu-arrow">→</span>
-        </button>
-        <button id="btn-instructions" class="menu-btn" type="button" data-menu-index="2">
-          <span class="menu-key">03</span>
-          <span class="menu-label">Instructions</span>
-          <span class="menu-arrow">→</span>
-        </button>
-        <button id="btn-settings" class="menu-btn" type="button" data-menu-index="3">
-          <span class="menu-key">04</span>
-          <span class="menu-label">Settings</span>
-          <span class="menu-arrow">→</span>
-        </button>
-        <button id="btn-exit" class="menu-btn menu-btn-danger" type="button" data-menu-index="4">
-          <span class="menu-key">05</span>
-          <span class="menu-label">Exit</span>
-          <span class="menu-arrow">×</span>
-        </button>
-      </nav>
-
-      <p class="menu-footer-hint">
-        Use <strong>Mouse</strong> or <strong>↑ / ↓</strong> + <strong>Enter</strong> (or keys <strong>1–5</strong>) to navigate.
-      </p>
-    </div>
-
-    <!-- LEVEL SELECTION PANEL -->
-    <div id="levels-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="levels-title">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <p class="eyebrow">ISOTOPE DIRECTORY</p>
-            <h2 id="levels-title">Level Selection</h2>
-          </div>
-          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
-        </div>
-        <div id="level-select-grid" class="level-select-grid"></div>
-      </div>
-    </div>
-
-    <!-- INSTRUCTIONS PANEL -->
-    <div id="instructions-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <p class="eyebrow">STANDARD OPERATING PROCEDURE</p>
-            <h2 id="instructions-title">Lab Instructions</h2>
-          </div>
-          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
-        </div>
-        <div class="instructions-body">
-          <div class="instruction-item">
-            <h3>1. Objective</h3>
-            <p>Match the <strong>Measured Potential (mV)</strong> to each isotope's <strong>Target Potential</strong> within its allowed tolerance window, then press <strong>Lock Calibration</strong>.</p>
-          </div>
-          <div class="instruction-item">
-            <h3>2. Potentiometer Controls</h3>
-            <ul>
-              <li><strong>Mouse:</strong> Drag the rotary potentiometer dial or adjust the fine-tuning slider.</li>
-              <li><strong>Keyboard:</strong> Focus the dial and press <code>←</code> / <code>→</code> (or <code>↑</code> / <code>↓</code>) for <code>0.1 mV</code> steps, or hold <code>Shift</code> for <code>1.0 mV</code> steps.</li>
-            </ul>
-          </div>
-          <div class="instruction-item">
-            <h3>3. Thermal Drift</h3>
-            <p>Higher-tier isotopes oscillate over time. Watch the live readout and lock calibration when the status badge turns <strong>IN RANGE</strong>.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SETTINGS PANEL -->
-    <div id="settings-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <p class="eyebrow">TERMINAL CONFIGURATION</p>
-            <h2 id="settings-title">Settings</h2>
-          </div>
-          <button class="btn btn-secondary modal-close" type="button" data-close-modal>Back (Esc)</button>
-        </div>
-        <div class="settings-list">
-          <div class="setting-row">
-            <div>
-              <strong>Laboratory Audio</strong>
-              <p class="setting-desc">Synthesized dial clicks, lock chimes, and warning tones.</p>
-            </div>
-            <button id="setting-audio-btn" class="btn btn-secondary" type="button" aria-pressed="true">ON</button>
-          </div>
-          <div class="setting-row">
-            <div>
-              <strong>Background Music</strong>
-              <p class="setting-desc">Ambient laboratory harmonic drone.</p>
-            </div>
-            <button id="setting-music-btn" class="btn btn-secondary" type="button" aria-pressed="true">ON</button>
-          </div>
-          <div class="setting-row">
-            <div>
-              <strong>Lab Grid Overlay</strong>
-              <p class="setting-desc">Display subtle telemetry grid lines in the background.</p>
-            </div>
-            <button id="setting-grid-btn" class="btn btn-secondary" type="button" aria-pressed="true">ON</button>
-          </div>
-          <div class="setting-row">
-            <div>
-              <strong>Reset Calibration Progress</strong>
-              <p class="setting-desc">Clear all locked isotope levels and return to Level 1.</p>
-            </div>
-            <button id="setting-reset-btn" class="btn btn-secondary" type="button">Reset All</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- EXIT / STANDBY PANEL -->
-    <div id="exit-panel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exit-title">
-      <div class="modal-card modal-compact">
-        <div class="modal-header">
-          <div>
-            <p class="eyebrow">SHUTDOWN SEQUENCE</p>
-            <h2 id="exit-title">Lab Terminal Standby</h2>
-          </div>
-        </div>
-        <p class="level-desc">
-          All active potentiometer circuits have been placed in safe standby mode. You may close this browser tab or reinitialize the terminal.
-        </p>
-        <div class="exit-actions">
-          <button id="btn-reenter" class="btn btn-primary" type="button">Reinitialize Terminal</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- GAME INTERFACE -->
-  <main id="game-screen" class="app-shell hidden" aria-label="Calibration Workspace">
-    <header class="app-header">
-      <div>
-        <p class="eyebrow">RADIOMETRIC CALIBRATION UNIT</p>
-        <h1>Isotope Potentiometer</h1>
-      </div>
-      <div class="header-controls">
-        <button id="pause-btn" class="btn btn-secondary" type="button">
-          Pause (P)
-        </button>
-        <button id="menu-btn" class="btn btn-secondary" type="button">
-          Main Menu
-        </button>
-        <button id="audio-toggle" class="btn btn-secondary" type="button" aria-pressed="true">
-          Sound: ON
-        </button>
-        <button id="reset-btn" class="btn btn-secondary" type="button">
-          Reset
-        </button>
-      </div>
-    </header>
-
-    <section class="hud-grid" aria-label="Calibration Telemetry">
-      <div class="hud-card">
-        <span class="hud-label">Level</span>
-        <strong id="hud-level" class="hud-value">1 / 5</strong>
-        <span id="hud-isotope" class="hud-sub">Cs-137</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Target Potential</span>
-        <strong id="hud-target" class="hud-value">42.0 mV</strong>
-        <span id="hud-tolerance" class="hud-sub">± 2.5 mV</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Measured Potential</span>
-        <strong id="hud-current" class="hud-value">0.0 mV</strong>
-        <span id="hud-delta" class="hud-sub">Δ 42.0 mV</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Core Stability</span>
-        <strong id="hud-stability" class="hud-value">0%</strong>
-        <div class="stability-bar">
-          <div id="stability-fill" class="stability-fill"></div>
-        </div>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Voltage Split (A / B)</span>
-        <strong id="hud-voltage-split" class="hud-value hud-value-sm">100.0 / 0.0 mV</strong>
-        <span id="hud-resistance-total" class="hud-sub">R_total: 10.0 kΩ</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Motor Speeds</span>
-        <strong id="hud-motor-speeds" class="hud-value hud-value-sm">A: 0 | B: 0 RPM</strong>
-        <span class="hud-sub">Twin Drive Units</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Friction State</span>
-        <strong id="hud-friction-state" class="hud-value hud-value-sm">HIGH (62%)</strong>
-        <span id="hud-friction-match" class="hud-sub">Matches Target</span>
-      </div>
-      <div class="hud-card">
-        <span class="hud-label">Active Particles</span>
-        <strong id="hud-particles" class="hud-value hud-value-sm">0 active</strong>
-        <span class="hud-sub">α / β / γ Decay</span>
-      </div>
-    </section>
-
-    <section class="progress-strip" aria-label="Level Progress and Live Guidance">
-      <div class="progress-header">
-        <span class="hud-label">Campaign Progress</span>
-        <span id="hud-progress-text" class="hint-text">0 / 5 Calibrated (0%)</span>
-      </div>
-      <div class="stability-bar progress-bar-lg">
-        <div id="hud-progress-fill" class="stability-fill"></div>
-      </div>
-      <div id="mission-strip" class="mission-strip" role="status" aria-live="polite">
-        Adjust the potentiometer to match the target potential.
-      </div>
-    </section>
-
-    <section class="workspace-grid">
-      <div class="chamber-panel">
-        <div class="panel-header">
-          <h2 id="level-name">Cesium Calibration</h2>
-          <span id="status-badge" class="status-badge status-idle">UNCALIBRATED</span>
-        </div>
-        <p id="level-desc" class="level-desc">
-          Stabilize the Cs-137 reference cell by matching the target potential.
-        </p>
-
-        <div class="isotope-stage" id="isotope-stage">
-          <canvas id="lab-canvas" tabindex="0" aria-label="Isotope Laboratory Cyclotron Chamber"></canvas>
-          <div id="level-complete-overlay" class="level-complete-overlay hidden" role="status" aria-live="polite">
-            <div class="complete-card">
-              <div class="complete-check">✓</div>
-              <h3 id="complete-title">Calibration Complete!</h3>
-              <p id="complete-summary" class="level-desc">Cs-137 stabilized and locked.</p>
-              <p id="complete-score" class="hint-text">Score: +0 | Total: 0</p>
-              <div class="complete-actions">
-                <button id="complete-next-btn" class="btn btn-primary" type="button">Next Level</button>
-                <button id="complete-replay-btn" class="btn btn-secondary" type="button">Replay</button>
-                <button id="complete-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+              <div class="hud-chip hud-voltage-chip">
+                <span class="hud-label">VOLTAGE</span>
+                <span id="hud-voltage-val" class="hud-val hud-val-emerald">0.0 / 100 V</span>
+                <div class="hud-mini-track" aria-hidden="true">
+                  <div id="hud-voltage-fill" class="hud-mini-fill fill-emerald" style="width: 0%"></div>
+                </div>
               </div>
             </div>
-          </div>
-          <div id="fail-overlay" class="level-complete-overlay hidden" role="alert">
-            <div class="complete-card" style="border-color: var(--danger);">
-              <div class="complete-check" style="color: var(--danger); border-color: var(--danger); background: rgba(244, 63, 94, 0.16);">!</div>
-              <h3>Containment Breach</h3>
-              <p id="fail-summary" class="level-desc">Decay hazard particles depleted potentiometer shielding.</p>
-              <div class="complete-actions">
-                <button id="retry-level-btn" class="btn btn-primary" type="button">Retry Level</button>
-                <button id="fail-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+
+            <!-- Integrity & Particle Decay Cluster -->
+            <div class="hud-cluster hud-cluster-center">
+              <div class="hud-chip hud-integrity-chip">
+                <span class="hud-label">CORE</span>
+                <div class="hud-mini-track hud-track-wide" aria-hidden="true">
+                  <div id="hud-integrity-fill" class="hud-mini-fill fill-cyan" style="width: 100%"></div>
+                </div>
+                <span id="hud-integrity-val" class="hud-val">100%</span>
+              </div>
+
+              <div class="hud-chip" id="hud-decay-chip">
+                <span class="hud-label">DECAY</span>
+                <span id="hud-decay-dot" class="status-dot dot-nominal" aria-hidden="true"></span>
+                <span id="hud-decay-val" class="hud-val">NOMINAL</span>
+                <span id="hud-decay-rate" class="hud-sub">0.0 mBq</span>
+              </div>
+
+              <div class="hud-chip is-hidden" id="hud-timer-chip">
+                <span class="hud-label">TIME</span>
+                <span id="hud-timer-val" class="hud-val hud-val-cyan">01:15</span>
               </div>
             </div>
-          </div>
-          <div id="pause-overlay" class="level-complete-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
-            <div class="complete-card">
-              <h3>Simulation Paused</h3>
-              <p class="level-desc">All cyclotron, motor, and particle physics are suspended.</p>
-              <div class="complete-actions">
-                <button id="resume-btn" class="btn btn-primary" type="button">Resume</button>
-                <button id="restart-level-btn" class="btn btn-secondary" type="button">Restart Level</button>
-                <button id="pause-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+
+            <!-- Motor Status, Friction Mode & Pause Cluster -->
+            <div class="hud-cluster hud-cluster-right">
+              <div class="hud-chip">
+                <span class="hud-label">MOTORS</span>
+                <div id="hud-motors-list" class="hud-motors-list">
+                  <!-- Populated dynamically per level -->
+                </div>
               </div>
+
+              <button
+                id="btn-friction-mode"
+                class="hud-action-chip"
+                type="button"
+                title="Switch Room Friction State (F)"
+              >
+                <span class="hud-label">MODE</span>
+                <span id="hud-friction-val" class="hud-val hud-val-amber">HIGH-FRICTION</span>
+              </button>
+
+              <button
+                id="btn-pause"
+                class="sci-icon-btn"
+                type="button"
+                aria-label="Pause Simulation"
+                title="Pause (P / Esc)"
+              >
+                <span class="pause-glyph" aria-hidden="true">
+                  <span></span><span></span>
+                </span>
+                <span class="btn-label">PAUSE</span>
+              </button>
             </div>
+          </header>
+
+          <!-- Guided Tutorial Banner (Level 1: Calibration Chamber) -->
+          <div id="hud-guide-banner" class="hud-guide-banner is-hidden" aria-live="polite">
+            <span id="hud-guide-step" class="guide-step-badge">STEP 1/3</span>
+            <span id="hud-guide-text" class="guide-step-text">
+              Move the potentiometer wiper using [Q / E] or Mouse Drag.
+            </span>
           </div>
+
+          <!-- Success / Failure Notification Toast Feed -->
+          <div id="hud-notifications" class="hud-notifications" aria-live="polite"></div>
+
+          <!-- Bottom Objectives, Potentiometer Telemetry & Controls Rail -->
+          <footer class="hud-bottom-bar">
+            <div class="hud-chip hud-objective-chip">
+              <span class="hud-label">OBJECTIVE</span>
+              <span id="hud-objective-text" class="hud-val">Reach 100V &amp; Align Wiper</span>
+            </div>
+            <div class="hud-chip" id="hud-pot-chip">
+              <span class="hud-label">WIPER</span>
+              <span id="hud-pot-pos" class="hud-val hud-val-cyan">50% (5.0k&Omega;)</span>
+              <span class="hud-label">V<sub>OUT</sub></span>
+              <span id="hud-pot-vout" class="hud-val hud-val-emerald">50.0 V</span>
+              <span id="hud-pot-align" class="pot-align-badge is-aligned">ALIGNED</span>
+            </div>
+            <div class="hud-cluster is-hidden" id="hud-attempts-group">
+              <div class="hud-chip" id="hud-attempts-chip">
+                <span class="hud-label">ATTEMPTS</span>
+                <span id="hud-attempts-pips" class="attempts-pips" aria-label="Calibration Attempts"></span>
+              </div>
+              <button
+                id="btn-lock-calibration"
+                class="hud-action-chip hud-lock-btn"
+                type="button"
+                title="Verify & Lock Calibration (C)"
+              >
+                <span class="hud-val">LOCK [C]</span>
+              </button>
+            </div>
+            <div class="hud-chip hud-instructions-chip">
+              <span class="hud-label">KEYS</span>
+              <span id="hud-keys-hint" class="hud-sub">WASD &bull; Q/E:Wiper &bull; Space:Pulse &bull; F:Fric</span>
+            </div>
+          </footer>
         </div>
 
-        <div id="tutorial-checklist" class="tutorial-checklist" aria-label="Calibration Chamber Steps">
-          <span id="step-align" class="tut-step">○ 1. Align voltage to target (±tolerance)</span>
-          <span id="step-friction" class="tut-step">○ 2. Match required friction state (Key: F)</span>
-          <span id="step-lock" class="tut-step">○ 3. Press Lock Calibration (or Space)</span>
-        </div>
-
-        <div class="level-nav">
-          <button id="prev-level-btn" class="btn btn-secondary" type="button">Previous</button>
-          <button id="lock-btn" class="btn btn-primary" type="button">Lock Calibration</button>
-          <button id="next-level-btn" class="btn btn-secondary" type="button">Next</button>
-        </div>
-      </div>
-
-      <div class="control-panel">
-        <div class="panel-header">
-          <h2>Potentiometer Dial</h2>
-          <span class="hint-text">Drag dial, use slider, or ← / → keys</span>
-        </div>
-
-        <div class="dial-wrapper">
-          <div id="potentiometer-dial" class="dial-container" role="slider" tabindex="0"
-               aria-label="Potentiometer Dial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <img
-              id="dial-sprite"
-              src="assets/sprites/potentiometer-dial.svg"
-              alt="Potentiometer Dial"
-              class="dial-sprite"
-              draggable="false"
-            />
-          </div>
-          <div class="dial-readout">
-            <span id="dial-value-display">0.0</span><span class="unit">mV</span>
-          </div>
-        </div>
-
-        <div class="slider-group">
-          <label for="potentiometer-slider">Fine Adjustment (0.0 – 100.0 mV)</label>
-          <input
-            id="potentiometer-slider"
-            type="range"
-            min="0"
-            max="100"
-            step="0.1"
-            value="0"
-          />
-        </div>
-
-        <div class="wiper-section">
-          <div class="wiper-header">
-            <span class="hud-label">Draggable Potentiometer Wiper</span>
-            <span id="wiper-ratio-text" class="hint-text">0.0% / 100.0%</span>
-          </div>
-          <div id="wiper-track" class="wiper-track" role="slider" tabindex="0"
-               aria-label="Potentiometer Wiper Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div id="wiper-fill-r1" class="wiper-fill-r1"></div>
-            <div id="wiper-thumb" class="wiper-thumb"></div>
-          </div>
-          <div class="resistance-control">
-            <label for="total-resistance-select">Total Resistance (R<sub>total</sub>)</label>
-            <select id="total-resistance-select" class="lab-select">
-              <option value="1">1.0 kΩ</option>
-              <option value="5">5.0 kΩ</option>
-              <option value="10" selected>10.0 kΩ</option>
-              <option value="50">50.0 kΩ</option>
-              <option value="100">100.0 kΩ</option>
-            </select>
-          </div>
-          <div class="divider-readout-grid">
-            <div class="divider-cell">
-              <span class="hud-label">R₁ (GND → Wiper)</span>
-              <strong id="readout-r1">0.00 kΩ</strong>
-            </div>
-            <div class="divider-cell">
-              <span class="hud-label">R₂ (Wiper → V<sub>in</sub>)</span>
-              <strong id="readout-r2">10.00 kΩ</strong>
-            </div>
-            <div class="divider-cell">
-              <span class="hud-label">V<sub>out</sub> (Wiper)</span>
-              <strong id="readout-vout">0.0 mV</strong>
-            </div>
-            <div class="divider-cell">
-              <span class="hud-label">V<sub>drop</sub> (Upper)</span>
-              <strong id="readout-vdrop">100.0 mV</strong>
-            </div>
-          </div>
-        </div>
-
-        <div class="motor-deck" aria-label="Twin Motor Control Deck">
-          <div class="motor-balance-wrap">
-            <div class="wiper-header">
-              <span class="hud-label">Dual Motor Voltage Balance (A ↔ B)</span>
-              <span id="motor-balance-text" class="hint-text">100.0% / 0.0%</span>
-            </div>
-            <div class="motor-balance-bar">
-              <div id="motor-balance-fill-a" class="motor-balance-fill-a"></div>
-            </div>
-          </div>
-          <div class="motor-card">
-            <div class="motor-card-header">
-              <strong>Motor A (R₂)</strong>
-              <span id="motor-a-rpm" class="hint-text">0 RPM</span>
-            </div>
-            <div class="motor-voltage-line">
-              <span>Drive: <strong id="motor-a-voltage">100.0 mV</strong></span>
-            </div>
-            <div class="motor-btn-row">
-              <button id="motor-a-power" class="btn btn-secondary btn-sm" type="button" aria-pressed="true">ON</button>
-              <button id="motor-a-dir" class="btn btn-secondary btn-sm" type="button">FWD</button>
-            </div>
+        <!-- MAIN MENU SCREEN -->
+        <section id="screen-main" class="menu-screen is-active" aria-label="Main Menu">
+          <div class="lab-telemetry-bar">
+            <span class="telemetry-pill"><i class="pulse-dot"></i> CYCLOTRON LAB // BAY G-1553</span>
+            <span class="telemetry-readout">MAGNETIC FLUX: <strong>STABLE</strong></span>
           </div>
 
-          <div class="motor-card">
-            <div class="motor-card-header">
-              <strong>Motor B (R₁)</strong>
-              <span id="motor-b-rpm" class="hint-text">0 RPM</span>
-            </div>
-            <div class="motor-voltage-line">
-              <span>Drive: <strong id="motor-b-voltage">0.0 mV</strong></span>
-            </div>
-            <div class="motor-btn-row">
-              <button id="motor-b-power" class="btn btn-secondary btn-sm" type="button" aria-pressed="true">ON</button>
-              <button id="motor-b-dir" class="btn btn-secondary btn-sm" type="button">FWD</button>
-            </div>
-          </div>
-        </div>
+          <header class="title-block">
+            <div class="title-code">PROJECT DESIGNATION // G1553</div>
+            <h1 class="game-title">G1553 – ISOTOPE POTENTIOMETER</h1>
+            <p class="game-subtitle">
+              Calibrate the cyclotron containment field, energize motor stations, and stabilize the potentiometer voltage.
+            </p>
+          </header>
 
-        <div class="friction-panel" aria-label="Friction and Energy Controls">
-          <div class="wiper-header">
-            <span class="hud-label">Friction &amp; Energy State (Key: F)</span>
-            <span id="energy-efficiency" class="hint-text">Efficiency: 62%</span>
-          </div>
-          <div class="friction-btn-row">
-            <button id="friction-high-btn" class="btn btn-secondary btn-sm friction-btn active" type="button" aria-pressed="true">
-              High Friction
+          <nav class="menu-actions" aria-label="Primary Navigation">
+            <button id="btn-play" class="sci-btn sci-btn-primary" type="button">
+              <span class="btn-index">01</span>
+              <span class="btn-text">PLAY GAME</span>
+              <span class="btn-meta" id="play-level-meta">CHAMBER 01</span>
             </button>
-            <button id="friction-zero-btn" class="btn btn-secondary btn-sm friction-btn" type="button" aria-pressed="false">
-              Zero Friction
+            <button id="btn-levels" class="sci-btn" type="button">
+              <span class="btn-index">02</span>
+              <span class="btn-text">LEVEL SELECTION</span>
+              <span class="btn-meta">6 CHAMBERS</span>
             </button>
-          </div>
-          <div id="friction-req-text" class="friction-req">
-            Required for level: <strong>HIGH FRICTION</strong>
-          </div>
-        </div>
+            <button id="btn-instructions" class="sci-btn" type="button">
+              <span class="btn-index">03</span>
+              <span class="btn-text">INSTRUCTIONS</span>
+              <span class="btn-meta">LAB MANUAL</span>
+            </button>
+            <button id="btn-settings" class="sci-btn" type="button">
+              <span class="btn-index">04</span>
+              <span class="btn-text">SETTINGS</span>
+              <span class="btn-meta">CALIBRATION</span>
+            </button>
+          </nav>
 
-        <div id="feedback-log" class="feedback-log" role="status" aria-live="polite">
-          System initialized. Adjust the potentiometer to match target potential.
-        </div>
+          <footer class="menu-footer">
+            <span>CONTROLS: WASD / ARROWS / POINTER DRAG</span>
+            <span>PULSE: SPACE &bull; FRICTION: F &bull; PAUSE: P / ESC</span>
+          </footer>
+        </section>
+
+        <!-- LEVEL SELECTION SCREEN (6 LEVELS) -->
+        <section id="screen-levels" class="menu-screen panel-screen" aria-label="Level Selection" aria-hidden="true">
+          <div class="panel-card panel-card-wide">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">CYCLOTRON SECTORS // <span id="levels-progress-badge">0 / 6 COMPLETED</span></div>
+                <h2 class="panel-title">LEVEL SELECTION</h2>
+              </div>
+              <button class="sci-btn sci-btn-sm" data-nav="main" type="button">BACK</button>
+            </div>
+
+            <div id="level-grid" class="level-grid">
+              <!-- Populated dynamically with 6 chambers from LEVELS config -->
+            </div>
+
+            <div class="panel-footer">
+              <span id="selected-level-summary" class="footer-note">Selected: Chamber 01</span>
+              <div class="panel-footer-actions">
+                <button class="sci-btn sci-btn-sm" id="btn-reset-progress" type="button">RESET PROGRESS</button>
+                <button class="sci-btn sci-btn-primary" id="btn-levels-play" type="button">PLAY SELECTED CHAMBER</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- INSTRUCTIONS SCREEN -->
+        <section id="screen-instructions" class="menu-screen panel-screen" aria-label="Instructions" aria-hidden="true">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">OPERATION MANUAL // G1553</div>
+                <h2 class="panel-title">INSTRUCTIONS</h2>
+              </div>
+              <button class="sci-btn sci-btn-sm" data-nav="main" type="button">BACK</button>
+            </div>
+
+            <div class="instructions-grid">
+              <div class="info-tile">
+                <h3>1. PILOT &amp; ROOM FRICTION</h3>
+                <p>Use <strong>W A S D</strong>, <strong>Arrows</strong>, or pointer drag to steer. Press <strong>F</strong> (or click the HUD indicator) to switch between <strong>HIGH-FRICTION</strong> (braking) and <strong>ZERO-FRICTION</strong> (momentum glide) affecting all moving objects.</p>
+              </div>
+              <div class="info-tile">
+                <h3>2. HALF-LIFE POTENTIOMETER</h3>
+                <p>Drag the <strong>wiper contact</strong> with your mouse or press <strong>Q / E</strong> (or <strong>[ / ]</strong>) to match the decaying half-life target zone and stabilize <strong>V<sub>OUT</sub></strong> voltage division.</p>
+              </div>
+              <div class="info-tile">
+                <h3>3. TWIN MOTOR DISTRIBUTION</h3>
+                <p>Both <strong>M-01</strong> and <strong>M-02</strong> connect to the potentiometer. Harvest <strong>emerald isotopes</strong> to boost supply voltage and distribute power to meet each motor's required voltage.</p>
+              </div>
+              <div class="info-tile">
+                <h3>4. CIRCUIT COMPLETION &amp; DECAY</h3>
+                <p>Watch the <strong>Decay</strong> indicator and avoid crimson orbs. Activate both motors at their required voltage while aligned to complete the circuit.</p>
+              </div>
+            </div>
+
+            <div class="panel-footer">
+              <button class="sci-btn sci-btn-primary" id="btn-instructions-play" type="button">PLAY GAME</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS SCREEN -->
+        <section id="screen-settings" class="menu-screen panel-screen" aria-label="Settings" aria-hidden="true">
+          <div class="panel-card">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">INSTRUMENTATION // SYSTEM PREFERENCES</div>
+                <h2 class="panel-title">SETTINGS</h2>
+              </div>
+              <button id="btn-settings-back" class="sci-btn sci-btn-sm" type="button">BACK</button>
+            </div>
+
+            <div class="settings-list">
+              <label class="setting-row">
+                <div>
+                  <span class="setting-name">Audio Synthesizer</span>
+                  <span class="setting-desc">Enable Web Audio laboratory feedback cues</span>
+                </div>
+                <input id="set-audio-enabled" class="sci-toggle" type="checkbox" />
+              </label>
+
+              <label class="setting-row">
+                <div>
+                  <span class="setting-name">Master Audio Gain</span>
+                  <span class="setting-desc">Output level for pulses and telemetry chimes</span>
+                </div>
+                <div class="range-wrap">
+                  <input id="set-audio-volume" class="sci-range" type="range" min="0" max="100" step="5" />
+                  <span id="set-audio-volume-val" class="range-val">60%</span>
+                </div>
+              </label>
+
+              <label class="setting-row">
+                <div>
+                  <span class="setting-name">Cyclotron Plasma FX</span>
+                  <span class="setting-desc">High-density particle emitters and magnetic arcs</span>
+                </div>
+                <select id="set-fx-quality" class="sci-select">
+                  <option value="high">HIGH</option>
+                  <option value="low">LOW</option>
+                </select>
+              </label>
+
+              <label class="setting-row">
+                <div>
+                  <span class="setting-name">Potentiometer Grid Overlay</span>
+                  <span class="setting-desc">Display radial calibration ticks and chamber grid</span>
+                </div>
+                <input id="set-grid-visible" class="sci-toggle" type="checkbox" />
+              </label>
+            </div>
+
+            <div class="panel-footer">
+              <button id="btn-settings-reset" class="sci-btn sci-btn-sm" type="button">RESET DEFAULTS</button>
+              <button id="btn-settings-apply" class="sci-btn sci-btn-primary" type="button">APPLY &amp; RETURN</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAUSE MENU OVERLAY -->
+        <section id="screen-pause" class="menu-screen overlay-screen" aria-label="Simulation Paused" aria-hidden="true">
+          <div class="modal-card">
+            <div class="panel-kicker">SIMULATION SUSPENDED</div>
+            <h2 class="modal-title">PAUSED</h2>
+            <p class="modal-sub" id="pause-subtitle">Cyclotron containment held in stasis.</p>
+            <div class="modal-actions">
+              <button id="btn-resume" class="sci-btn sci-btn-primary" type="button">RESUME</button>
+              <button id="btn-restart-pause" class="sci-btn" type="button">RESTART CHAMBER</button>
+              <button id="btn-settings-pause" class="sci-btn" type="button">SETTINGS</button>
+              <button id="btn-menu-pause" class="sci-btn" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CIRCUIT COMPLETION SUCCESS OVERLAY -->
+        <section id="screen-victory" class="menu-screen overlay-screen" aria-label="Circuit Complete" aria-hidden="true">
+          <div class="modal-card modal-success">
+            <div class="panel-kicker">TWIN MOTOR CIRCUIT ENERGIZED</div>
+            <h2 class="modal-title">CIRCUIT COMPLETE</h2>
+            <p class="modal-sub" id="victory-summary">Both motors energized at required voltage.</p>
+            <div class="modal-actions">
+              <button id="btn-next-level" class="sci-btn sci-btn-primary" type="button">NEXT CHAMBER</button>
+              <button id="btn-replay-victory" class="sci-btn" type="button">REPLAY CHAMBER</button>
+              <button id="btn-levels-victory" class="sci-btn" type="button">LEVEL SELECTION</button>
+              <button id="btn-menu-victory" class="sci-btn" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- GAME OVER / FAILURE OVERLAY -->
+        <section id="screen-gameover" class="menu-screen overlay-screen" aria-label="Core Destabilized" aria-hidden="true">
+          <div class="modal-card modal-danger">
+            <div class="panel-kicker">CONTAINMENT FAILURE</div>
+            <h2 class="modal-title">CORE DESTABILIZED</h2>
+            <p class="modal-sub" id="gameover-summary">Final Voltage: 0.0 V</p>
+            <div class="modal-actions">
+              <button id="btn-retry" class="sci-btn sci-btn-primary" type="button">RETRY CHAMBER</button>
+              <button id="btn-levels-gameover" class="sci-btn" type="button">LEVEL SELECTION</button>
+              <button id="btn-menu-gameover" class="sci-btn" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
 
-  <script src="js/levels.js" defer></script>
-  <script src="js/audio.js" defer></script>
-  <script src="js/lab-canvas.js" defer></script>
-  <script src="js/main.js" defer></script>
+  <script src="game.js"></script>
 </body>
 </html>

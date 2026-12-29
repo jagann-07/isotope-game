@@ -267,9 +267,11 @@
               <div class="complete-check">✓</div>
               <h3 id="complete-title">Calibration Complete!</h3>
               <p id="complete-summary" class="level-desc">Cs-137 stabilized and locked.</p>
+              <p id="complete-score" class="hint-text">Score: +0 | Total: 0</p>
               <div class="complete-actions">
                 <button id="complete-next-btn" class="btn btn-primary" type="button">Next Level</button>
-                <button id="complete-close-btn" class="btn btn-secondary" type="button">Continue</button>
+                <button id="complete-replay-btn" class="btn btn-secondary" type="button">Replay</button>
+                <button id="complete-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
               </div>
             </div>
           </div>
@@ -277,9 +279,10 @@
             <div class="complete-card" style="border-color: var(--danger);">
               <div class="complete-check" style="color: var(--danger); border-color: var(--danger); background: rgba(244, 63, 94, 0.16);">!</div>
               <h3>Containment Breach</h3>
-              <p class="level-desc">Decay hazard particles depleted potentiometer shielding.</p>
+              <p id="fail-summary" class="level-desc">Decay hazard particles depleted potentiometer shielding.</p>
               <div class="complete-actions">
                 <button id="retry-level-btn" class="btn btn-primary" type="button">Retry Level</button>
+                <button id="fail-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
               </div>
             </div>
           </div>

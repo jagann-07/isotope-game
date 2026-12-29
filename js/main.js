@@ -18,6 +18,7 @@
     integrity: 100,
     failed: false,
     paused: false,
+    score: 0,
     coreStage: 0,
     lockedLevels: new Set(),
     driftPhase: 0,
@@ -85,10 +86,14 @@
     dom.completeOverlay = document.getElementById("level-complete-overlay");
     dom.completeTitle = document.getElementById("complete-title");
     dom.completeSummary = document.getElementById("complete-summary");
+    dom.completeScore = document.getElementById("complete-score");
     dom.completeNextBtn = document.getElementById("complete-next-btn");
-    dom.completeCloseBtn = document.getElementById("complete-close-btn");
+    dom.completeReplayBtn = document.getElementById("complete-replay-btn");
+    dom.completeMenuBtn = document.getElementById("complete-menu-btn");
     dom.failOverlay = document.getElementById("fail-overlay");
+    dom.failSummary = document.getElementById("fail-summary");
     dom.retryLevelBtn = document.getElementById("retry-level-btn");
+    dom.failMenuBtn = document.getElementById("fail-menu-btn");
     dom.pauseBtn = document.getElementById("pause-btn");
     dom.pauseOverlay = document.getElementById("pause-overlay");
     dom.resumeBtn = document.getElementById("resume-btn");
@@ -579,6 +584,11 @@
       : `${level.isotope} locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction.`;
     renderTelemetry();
 
+    const accuracyBonus = Math.round(Math.max(0, 1 - delta / Math.max(0.1, level.tolerance)) * 500);
+    const shieldBonus = state.integrity * 5;
+    const levelScore = 500 + accuracyBonus + shieldBonus;
+    state.score += levelScore;
+
     if (dom.completeOverlay) {
       const isLast = state.currentLevelIndex === state.levels.length - 1;
       dom.completeTitle.textContent = isLast
@@ -587,6 +597,9 @@
       dom.completeSummary.textContent = isLast
         ? `All ${state.levels.length} levels and final 3-stage core sequence completed!`
         : `Locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction (${state.lockedLevels.size}/${state.levels.length} complete).`;
+      if (dom.completeScore) {
+        dom.completeScore.textContent = `Level Score: +${levelScore} | Total Score: ${state.score}`;
+      }
       dom.completeNextBtn.textContent = isLast ? "Return to Menu" : "Next Level";
       dom.completeOverlay.classList.remove("hidden");
     }
@@ -1047,10 +1060,19 @@
       dom.retryLevelBtn.addEventListener("click", restartCurrentLevel);
     }
 
-    if (dom.completeCloseBtn && dom.completeNextBtn) {
-      dom.completeCloseBtn.addEventListener("click", () => {
-        dom.completeOverlay.classList.add("hidden");
-      });
+    if (dom.failMenuBtn) {
+      dom.failMenuBtn.addEventListener("click", () => showScreen("menu"));
+    }
+
+    if (dom.completeReplayBtn) {
+      dom.completeReplayBtn.addEventListener("click", restartCurrentLevel);
+    }
+
+    if (dom.completeMenuBtn) {
+      dom.completeMenuBtn.addEventListener("click", () => showScreen("menu"));
+    }
+
+    if (dom.completeNextBtn) {
       dom.completeNextBtn.addEventListener("click", () => {
         dom.completeOverlay.classList.add("hidden");
         if (state.currentLevelIndex < state.levels.length - 1) {
@@ -1109,6 +1131,9 @@
         global.IsotopeAudio.playError();
         if (state.integrity <= 0) {
           state.failed = true;
+          if (dom.failSummary) {
+            dom.failSummary.textContent = `Level ${state.currentLevelIndex + 1} failed (${type} hazard). Total Score: ${state.score}.`;
+          }
           if (dom.failOverlay) dom.failOverlay.classList.remove("hidden");
           dom.feedbackLog.textContent = `Containment breach caused by ${type} decay hazard!`;
         } else {

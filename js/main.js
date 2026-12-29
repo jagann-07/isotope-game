@@ -105,6 +105,8 @@
     dom.motorARpm = document.getElementById("motor-a-rpm");
     dom.motorAPower = document.getElementById("motor-a-power");
     dom.motorADir = document.getElementById("motor-a-dir");
+    dom.motorBalanceText = document.getElementById("motor-balance-text");
+    dom.motorBalanceFillA = document.getElementById("motor-balance-fill-a");
 
     dom.motorBVoltage = document.getElementById("motor-b-voltage");
     dom.motorBRpm = document.getElementById("motor-b-rpm");
@@ -300,6 +302,13 @@
     if (dom.motorAVoltage) {
       dom.motorAVoltage.textContent = `${motorAVolts.toFixed(1)} mV`;
       dom.motorBVoltage.textContent = `${motorBVolts.toFixed(1)} mV`;
+      if (dom.motorBalanceText && dom.motorBalanceFillA) {
+        const totalActive = motorAVolts + motorBVolts;
+        const pctA = totalActive > 0 ? (motorAVolts / totalActive) * 100 : 0;
+        const pctB = totalActive > 0 ? (motorBVolts / totalActive) * 100 : 0;
+        dom.motorBalanceText.textContent = `${pctA.toFixed(1)}% / ${pctB.toFixed(1)}%`;
+        dom.motorBalanceFillA.style.width = `${pctA}%`;
+      }
       if (state.labRenderer) {
         dom.motorARpm.textContent = `${Math.abs(state.labRenderer.getMotorRpm("A"))} RPM`;
         dom.motorBRpm.textContent = `${Math.abs(state.labRenderer.getMotorRpm("B"))} RPM`;
@@ -426,6 +435,12 @@
     if (state.frictionMode !== requiredFriction) {
       global.IsotopeAudio.playError();
       dom.feedbackLog.textContent = `Voltage matched, but switch to ${requiredFriction.toUpperCase()} FRICTION to lock ${level.isotope}.`;
+      return;
+    }
+
+    if (!state.motorA.enabled || !state.motorB.enabled) {
+      global.IsotopeAudio.playError();
+      dom.feedbackLog.textContent = "Enable both Motor A and Motor B to balance the Dual Motor Station.";
       return;
     }
 

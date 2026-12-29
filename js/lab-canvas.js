@@ -48,6 +48,8 @@
         speed: 0.9 + (i % 3) * 0.35,
         size: 2.2 + (i % 2) * 1.1
       }));
+      this.decayParticles = [];
+      this.emissionTimer = 0;
 
       this.handleResize = this.resize.bind(this);
       this.observer = new ResizeObserver(this.handleResize);
@@ -88,6 +90,35 @@
 
     triggerPulse() {
       this.pulseTimer = 0.45;
+      this.spawnDecayBurst(10);
+    }
+
+    spawnDecayParticle() {
+      if (this.decayParticles.length >= 64) return;
+      const angle = Math.random() * Math.PI * 2;
+      const types = ["alpha", "beta", "gamma"];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const speed = type === "alpha" ? 72 : type === "beta" ? 128 : 185;
+      const lifetime = type === "alpha" ? 2.6 : type === "beta" ? 2.0 : 1.3;
+      const size = type === "alpha" ? 4.2 : type === "beta" ? 2.8 : 2.0;
+
+      this.decayParticles.push({
+        x: 400 + Math.cos(angle) * 14,
+        y: 148 + Math.sin(angle) * 14,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        age: 0,
+        lifetime,
+        size,
+        type,
+        color: type === "alpha" ? "#facc15" : type === "beta" ? this.state.color : "#f8fafc"
+      });
+    }
+
+    spawnDecayBurst(count) {
+      for (let i = 0; i < count; i++) {
+        this.spawnDecayParticle();
+      }
     }
 
     clientToWorld(clientX, clientY) {
@@ -154,6 +185,67 @@
       for (const p of this.particles) {
         p.angle = (p.angle + dt * p.speed * particleSpeedBoost) % (Math.PI * 2);
       }
+
+      // Radioactive decay particle emission rate responds to stability & voltage
+      const emitInterval = this.state.isLocked ? 0.32 : Math.max(0.08, 0.24 - (this.state.measuredPotential / 100) * 0.12);
+      this.emissionTimer += dt;
+      if (this.emissionTimer >= emitInterval) {
+        this.emissionTimer = 0;
+        this.spawnDecayParticle();
+      }
+
+      // Update decay particles with lifetime, motor deflection, and lab boundary collisions
+      for (let i = this.decayParticles.length - 1; i >= 0; i--) {
+        const dp = this.decayParticles[i];
+        dp.age += dt;
+        if (dp.age >= dp.lifetime) {
+          this.decayParticles.splice(i, 1);
+          continue;
+        }
+
+        // High friction gently slows radioactive particles
+        if (isZeroFriction === false) {
+          const drag = Math.exp(-0.55 * dt);
+          dp.vx *= drag;
+          dp.vy *= drag;
+        }
+
+        // Twin motor electromagnetic deflection
+        const motorNodes = [
+          { x: 138, y: 245, m: this.motors.A },
+          { x: 662, y: 245, m: this.motors.B }
+        ];
+        for (const node of motorNodes) {
+          const dx = dp.x - node.x;
+          const dy = dp.y - node.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 85 && dist > 1) {
+            const strength = (node.m.currentRpm / MAX_MOTOR_RPM) * 140 * (1 - dist / 85);
+            // Tangential deflection force from spinning motor field
+            dp.vx += (-dy / dist) * strength * dt;
+            dp.vy += (dx / dist) * strength * dt;
+          }
+        }
+
+        dp.x += dp.vx * dt;
+        dp.y += dp.vy * dt;
+
+        // Bounce cleanly off laboratory boundaries
+        if (dp.x - dp.size < BOUNDS.left) {
+          dp.x = BOUNDS.left + dp.size;
+          dp.vx = Math.abs(dp.vx) * 0.75;
+        } else if (dp.x + dp.size > BOUNDS.right) {
+          dp.x = BOUNDS.right - dp.size;
+          dp.vx = -Math.abs(dp.vx) * 0.75;
+        }
+        if (dp.y - dp.size < BOUNDS.top) {
+          dp.y = BOUNDS.top + dp.size;
+          dp.vy = Math.abs(dp.vy) * 0.75;
+        } else if (dp.y + dp.size > BOUNDS.bottom) {
+          dp.y = BOUNDS.bottom - dp.size;
+          dp.vy = -Math.abs(dp.vy) * 0.75;
+        }
+      }
     }
 
     render() {
@@ -183,6 +275,7 @@
       this.drawTwinMotor(ctx, 138, 245, "MOTOR A", this.motors.A, "motorA");
       this.drawTwinMotor(ctx, 662, 245, "MOTOR B", this.motors.B, "motorB");
       this.drawCentralPotentiometer(ctx, 400, 326);
+      this.drawDecayParticles(ctx);
       this.drawPerimeterInstruments(ctx);
 
       ctx.restore();
@@ -507,6 +600,29 @@
         cx,
         cy + r + 38
       );
+    }
+
+    drawDecayParticles(ctx) {
+      for (const dp of this.decayParticles) {
+        const lifeRatio = Math.max(0, 1 - dp.age / dp.lifetime);
+        const r = Math.max(0.8, dp.size * (0.45 + lifeRatio * 0.55));
+
+        // Soft decay glow halo
+        ctx.save();
+        ctx.globalAlpha = lifeRatio * 0.35;
+        ctx.fillStyle = dp.color;
+        ctx.beginPath();
+        ctx.arc(dp.x, dp.y, r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Particle core
+        ctx.globalAlpha = lifeRatio * 0.95;
+        ctx.fillStyle = dp.color;
+        ctx.beginPath();
+        ctx.arc(dp.x, dp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     drawPerimeterInstruments(ctx) {

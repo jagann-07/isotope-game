@@ -19,6 +19,9 @@
     failed: false,
     paused: false,
     score: 0,
+    levelElapsedSec: 0,
+    successfulActions: 0,
+    achievements: new Set(),
     coreStage: 0,
     lockedLevels: new Set(),
     driftPhase: 0,
@@ -197,6 +200,8 @@
     state.paused = false;
     state.failed = false;
     state.integrity = 100;
+    state.levelElapsedSec = 0;
+    state.successfulActions = 0;
     state.heldKeys.clear();
     if (getCurrentLevel()?.id === 5) {
       state.coreStage = 0;
@@ -571,6 +576,7 @@
     }
 
     state.lockedLevels.add(level.id);
+    state.successfulActions += 1;
     if (state.currentLevelIndex + 1 < state.levels.length) {
       state.unlockedLevelCount = Math.max(state.unlockedLevelCount, state.currentLevelIndex + 2);
     }
@@ -586,8 +592,27 @@
 
     const accuracyBonus = Math.round(Math.max(0, 1 - delta / Math.max(0.1, level.tolerance)) * 500);
     const shieldBonus = state.integrity * 5;
-    const levelScore = 500 + accuracyBonus + shieldBonus;
+    const timeBonus = Math.max(0, Math.round(300 - state.levelElapsedSec * 5));
+    const levelScore = 500 + accuracyBonus + shieldBonus + timeBonus;
     state.score += levelScore;
+
+    const newBadges = [];
+    if (state.levelElapsedSec < 20) {
+      state.achievements.add("Speed Technician");
+      newBadges.push("Speed Technician");
+    }
+    if (accuracyBonus >= 400) {
+      state.achievements.add("Precision Calibrator");
+      newBadges.push("Precision Calibrator");
+    }
+    if (state.integrity === 100) {
+      state.achievements.add("Unscratched");
+      newBadges.push("Unscratched");
+    }
+    if (level.id === 5) {
+      state.achievements.add("Core Master");
+      newBadges.push("Core Master");
+    }
 
     if (dom.completeOverlay) {
       const isLast = state.currentLevelIndex === state.levels.length - 1;
@@ -598,7 +623,8 @@
         ? `All ${state.levels.length} levels and final 3-stage core sequence completed!`
         : `Locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction (${state.lockedLevels.size}/${state.levels.length} complete).`;
       if (dom.completeScore) {
-        dom.completeScore.textContent = `Level Score: +${levelScore} | Total Score: ${state.score}`;
+        const badgeText = newBadges.length ? ` | Badges: ${newBadges.join(", ")}` : "";
+        dom.completeScore.textContent = `Time: ${state.levelElapsedSec.toFixed(1)}s | Actions: ${state.successfulActions} | +${levelScore} pts (Total: ${state.score})${badgeText}`;
       }
       dom.completeNextBtn.textContent = isLast ? "Return to Menu" : "Next Level";
       dom.completeOverlay.classList.remove("hidden");
@@ -1100,6 +1126,9 @@
       lastTime = now;
 
       if (state.activeScreen === "game" && !state.paused) {
+        if (!state.failed && !state.lockedLevels.has(getCurrentLevel()?.id)) {
+          state.levelElapsedSec += dt;
+        }
         if (state.heldKeys.has("inc") || state.heldKeys.has("dec")) {
           const dir = (state.heldKeys.has("inc") ? 1 : 0) - (state.heldKeys.has("dec") ? 1 : 0);
           if (dir !== 0) {

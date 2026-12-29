@@ -12,6 +12,7 @@
     totalResistanceK: 10,
     motorA: { enabled: true, direction: 1 },
     motorB: { enabled: true, direction: 1 },
+    frictionMode: "high",
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
@@ -90,6 +91,11 @@
     dom.motorBRpm = document.getElementById("motor-b-rpm");
     dom.motorBPower = document.getElementById("motor-b-power");
     dom.motorBDir = document.getElementById("motor-b-dir");
+
+    dom.frictionHighBtn = document.getElementById("friction-high-btn");
+    dom.frictionZeroBtn = document.getElementById("friction-zero-btn");
+    dom.energyEfficiency = document.getElementById("energy-efficiency");
+    dom.frictionReqText = document.getElementById("friction-req-text");
 
     dom.prevBtn = document.getElementById("prev-level-btn");
     dom.nextBtn = document.getElementById("next-level-btn");
@@ -281,6 +287,20 @@
       }
     }
 
+    const isZeroFriction = state.frictionMode === "zero";
+    const requiredFriction = level.requiredFriction || "high";
+    const frictionMatched = state.frictionMode === requiredFriction;
+
+    if (dom.frictionHighBtn) {
+      dom.frictionHighBtn.classList.toggle("active", !isZeroFriction);
+      dom.frictionHighBtn.setAttribute("aria-pressed", String(!isZeroFriction));
+      dom.frictionZeroBtn.classList.toggle("active", isZeroFriction);
+      dom.frictionZeroBtn.setAttribute("aria-pressed", String(isZeroFriction));
+      dom.energyEfficiency.textContent = `Efficiency: ${isZeroFriction ? "98%" : "62%"}`;
+      dom.frictionReqText.className = `friction-req ${frictionMatched ? "match" : "mismatch"}`;
+      dom.frictionReqText.innerHTML = `Required for level: <strong>${requiredFriction.toUpperCase()} FRICTION</strong> (${frictionMatched ? "Matched" : "Mismatch"})`;
+    }
+
     if (state.labRenderer) {
       state.labRenderer.updateState({
         potentiometerValue: state.potentiometerValue,
@@ -291,6 +311,7 @@
         totalResistanceK: state.totalResistanceK,
         r1K,
         r2K,
+        frictionMode: state.frictionMode,
         motorA: {
           voltage: motorAVolts,
           enabled: state.motorA.enabled,
@@ -332,16 +353,33 @@
 
     const measured = getMeasuredPotential();
     const delta = Math.abs(measured - level.targetVoltage);
+    const requiredFriction = level.requiredFriction || "high";
 
-    if (delta <= level.tolerance) {
-      state.lockedLevels.add(level.id);
-      global.IsotopeAudio.playLock();
-      dom.feedbackLog.textContent = `${level.isotope} locked at ${measured.toFixed(1)} mV (Δ ${delta.toFixed(1)} mV).`;
-      renderTelemetry();
-    } else {
+    if (delta > level.tolerance) {
       global.IsotopeAudio.playError();
       dom.feedbackLog.textContent = `Calibration out of tolerance (Δ ${delta.toFixed(1)} mV > ±${level.tolerance.toFixed(1)} mV).`;
+      return;
     }
+
+    if (state.frictionMode !== requiredFriction) {
+      global.IsotopeAudio.playError();
+      dom.feedbackLog.textContent = `Voltage matched, but switch to ${requiredFriction.toUpperCase()} FRICTION to lock ${level.isotope}.`;
+      return;
+    }
+
+    state.lockedLevels.add(level.id);
+    global.IsotopeAudio.playLock();
+    dom.feedbackLog.textContent = `${level.isotope} locked at ${measured.toFixed(1)} mV under ${requiredFriction.toUpperCase()} friction.`;
+    renderTelemetry();
+  }
+
+  function setFrictionMode(mode) {
+    state.frictionMode = mode === "zero" ? "zero" : "high";
+    global.IsotopeAudio.playTick(state.frictionMode === "zero" ? 80 : 35);
+    renderTelemetry();
+    dom.feedbackLog.textContent = state.frictionMode === "zero"
+      ? "Zero friction engaged: minimal drag, high momentum coasting (98% efficiency)."
+      : "High friction engaged: strong braking damping (62% efficiency).";
   }
 
   function resetAllProgress() {
@@ -597,6 +635,18 @@
 
     bindMotorControls("motorA", "Motor A", dom.motorAPower, dom.motorADir);
     bindMotorControls("motorB", "Motor B", dom.motorBPower, dom.motorBDir);
+
+    if (dom.frictionHighBtn && dom.frictionZeroBtn) {
+      dom.frictionHighBtn.addEventListener("click", () => setFrictionMode("high"));
+      dom.frictionZeroBtn.addEventListener("click", () => setFrictionMode("zero"));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (state.activeScreen !== "game" || state.activeModal) return;
+      if (e.key.toLowerCase() === "f" && !e.repeat) {
+        setFrictionMode(state.frictionMode === "high" ? "zero" : "high");
+      }
+    });
 
     document.addEventListener("keydown", (e) => {
       state.shiftHeld = e.shiftKey;

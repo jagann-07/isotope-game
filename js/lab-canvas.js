@@ -35,6 +35,7 @@
         totalResistanceK: 10,
         r1K: 0,
         r2K: 10,
+        frictionMode: "high",
         inTolerance: false,
         isLocked: false,
         isotope: "Cs-137",
@@ -127,12 +128,16 @@
         this.pulseTimer = Math.max(0, this.pulseTimer - dt);
       }
 
-      // Independent motor inertia, rotation, and linear actuator movement
+      // Independent motor inertia, friction damping, rotation, and linear actuator movement
+      const isZeroFriction = this.state.frictionMode === "zero";
+      const rpmScale = isZeroFriction ? 1.0 : 0.68;
+      const damping = isZeroFriction ? 0.45 : 9.0;
+
       for (const m of [this.motors.A, this.motors.B]) {
         const targetRpm = m.enabled
-          ? (Math.max(0, Math.min(100, m.voltage)) / 100) * MAX_MOTOR_RPM * m.direction
+          ? (Math.max(0, Math.min(100, m.voltage)) / 100) * MAX_MOTOR_RPM * rpmScale * m.direction
           : 0;
-        const smoothing = 1 - Math.exp(-5.5 * dt);
+        const smoothing = 1 - Math.exp(-damping * dt);
         m.currentRpm += (targetRpm - m.currentRpm) * smoothing;
 
         const radPerSec = (m.currentRpm / 60) * Math.PI * 0.45;

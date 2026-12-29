@@ -332,6 +332,24 @@
           </div>
         </div>
 
+        <div class="friction-panel" aria-label="Friction and Energy Controls">
+          <div class="wiper-header">
+            <span class="hud-label">Friction &amp; Energy State (Key: F)</span>
+            <span id="energy-efficiency" class="hint-text">Efficiency: 62%</span>
+          </div>
+          <div class="friction-btn-row">
+            <button id="friction-high-btn" class="btn btn-secondary btn-sm friction-btn active" type="button" aria-pressed="true">
+              High Friction
+            </button>
+            <button id="friction-zero-btn" class="btn btn-secondary btn-sm friction-btn" type="button" aria-pressed="false">
+              Zero Friction
+            </button>
+          </div>
+          <div id="friction-req-text" class="friction-req">
+            Required for level: <strong>HIGH FRICTION</strong>
+          </div>
+        </div>
+
         <div id="feedback-log" class="feedback-log" role="status" aria-live="polite">
           System initialized. Adjust the potentiometer to match target potential.
         </div>

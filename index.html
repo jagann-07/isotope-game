@@ -205,6 +205,39 @@
           <div id="stability-fill" class="stability-fill"></div>
         </div>
       </div>
+      <div class="hud-card">
+        <span class="hud-label">Voltage Split (A / B)</span>
+        <strong id="hud-voltage-split" class="hud-value hud-value-sm">100.0 / 0.0 mV</strong>
+        <span id="hud-resistance-total" class="hud-sub">R_total: 10.0 kΩ</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Motor Speeds</span>
+        <strong id="hud-motor-speeds" class="hud-value hud-value-sm">A: 0 | B: 0 RPM</strong>
+        <span class="hud-sub">Twin Drive Units</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Friction State</span>
+        <strong id="hud-friction-state" class="hud-value hud-value-sm">HIGH (62%)</strong>
+        <span id="hud-friction-match" class="hud-sub">Matches Target</span>
+      </div>
+      <div class="hud-card">
+        <span class="hud-label">Active Particles</span>
+        <strong id="hud-particles" class="hud-value hud-value-sm">0 active</strong>
+        <span class="hud-sub">α / β / γ Decay</span>
+      </div>
+    </section>
+
+    <section class="progress-strip" aria-label="Level Progress and Live Guidance">
+      <div class="progress-header">
+        <span class="hud-label">Campaign Progress</span>
+        <span id="hud-progress-text" class="hint-text">0 / 5 Calibrated (0%)</span>
+      </div>
+      <div class="stability-bar progress-bar-lg">
+        <div id="hud-progress-fill" class="stability-fill"></div>
+      </div>
+      <div id="mission-strip" class="mission-strip" role="status" aria-live="polite">
+        Adjust the potentiometer to match the target potential.
+      </div>
     </section>
 
     <section class="workspace-grid">

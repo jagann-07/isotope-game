@@ -84,6 +84,10 @@
       return Math.round(this.motors[key]?.currentRpm || 0);
     }
 
+    getParticleCount() {
+      return this.decayParticles.length;
+    }
+
     setHoveredComponent(name) {
       this.hoveredComponent = name;
     }

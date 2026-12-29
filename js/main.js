@@ -61,6 +61,15 @@
     dom.hudDelta = document.getElementById("hud-delta");
     dom.hudStability = document.getElementById("hud-stability");
     dom.stabilityFill = document.getElementById("stability-fill");
+    dom.hudVoltageSplit = document.getElementById("hud-voltage-split");
+    dom.hudResistanceTotal = document.getElementById("hud-resistance-total");
+    dom.hudMotorSpeeds = document.getElementById("hud-motor-speeds");
+    dom.hudFrictionState = document.getElementById("hud-friction-state");
+    dom.hudFrictionMatch = document.getElementById("hud-friction-match");
+    dom.hudParticles = document.getElementById("hud-particles");
+    dom.hudProgressText = document.getElementById("hud-progress-text");
+    dom.hudProgressFill = document.getElementById("hud-progress-fill");
+    dom.missionStrip = document.getElementById("mission-strip");
 
     dom.levelName = document.getElementById("level-name");
     dom.levelDesc = document.getElementById("level-desc");
@@ -299,6 +308,40 @@
       dom.energyEfficiency.textContent = `Efficiency: ${isZeroFriction ? "98%" : "62%"}`;
       dom.frictionReqText.className = `friction-req ${frictionMatched ? "match" : "mismatch"}`;
       dom.frictionReqText.innerHTML = `Required for level: <strong>${requiredFriction.toUpperCase()} FRICTION</strong> (${frictionMatched ? "Matched" : "Mismatch"})`;
+    }
+
+    if (dom.hudVoltageSplit) {
+      const rpmA = state.labRenderer ? Math.abs(state.labRenderer.getMotorRpm("A")) : 0;
+      const rpmB = state.labRenderer ? Math.abs(state.labRenderer.getMotorRpm("B")) : 0;
+      const particleCount = state.labRenderer ? state.labRenderer.getParticleCount() : 0;
+      const doneCount = state.lockedLevels.size;
+      const totalLevels = state.levels.length || 1;
+      const pctDone = Math.round((doneCount / totalLevels) * 100);
+
+      dom.hudVoltageSplit.textContent = `${motorAVolts.toFixed(1)} / ${motorBVolts.toFixed(1)} mV`;
+      dom.hudResistanceTotal.textContent = `R_total: ${state.totalResistanceK.toFixed(1)} kΩ`;
+      dom.hudMotorSpeeds.textContent = `A: ${rpmA} | B: ${rpmB} RPM`;
+      dom.hudFrictionState.textContent = `${state.frictionMode.toUpperCase()} (${isZeroFriction ? "98%" : "62%"})`;
+      dom.hudFrictionMatch.textContent = frictionMatched ? "Matches Target" : `Need ${requiredFriction.toUpperCase()}`;
+      dom.hudParticles.textContent = `${particleCount} active`;
+      dom.hudProgressText.textContent = `${doneCount} / ${totalLevels} Calibrated (${pctDone}%)`;
+      dom.hudProgressFill.style.width = `${pctDone}%`;
+
+      if (isLocked) {
+        dom.missionStrip.className = "mission-strip ready";
+        dom.missionStrip.textContent = doneCount === totalLevels
+          ? "All isotope levels calibrated! Experiment complete."
+          : `${level.isotope} locked! Click Next to advance to the next level.`;
+      } else if (inTolerance && frictionMatched) {
+        dom.missionStrip.className = "mission-strip ready";
+        dom.missionStrip.textContent = "Ready! Click Lock Calibration (or press Space / click Cyclotron).";
+      } else if (inTolerance && !frictionMatched) {
+        dom.missionStrip.className = "mission-strip";
+        dom.missionStrip.textContent = `Voltage in range! Switch to ${requiredFriction.toUpperCase()} FRICTION (Key: F).`;
+      } else {
+        dom.missionStrip.className = "mission-strip";
+        dom.missionStrip.textContent = `Adjust potentiometer to ${level.targetVoltage.toFixed(1)} mV (±${level.tolerance.toFixed(1)} mV) under ${requiredFriction.toUpperCase()} friction.`;
+      }
     }
 
     if (state.labRenderer) {

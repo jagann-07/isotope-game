@@ -262,6 +262,46 @@
           />
         </div>
 
+        <div class="wiper-section">
+          <div class="wiper-header">
+            <span class="hud-label">Draggable Potentiometer Wiper</span>
+            <span id="wiper-ratio-text" class="hint-text">0.0% / 100.0%</span>
+          </div>
+          <div id="wiper-track" class="wiper-track" role="slider" tabindex="0"
+               aria-label="Potentiometer Wiper Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="wiper-fill-r1" class="wiper-fill-r1"></div>
+            <div id="wiper-thumb" class="wiper-thumb"></div>
+          </div>
+          <div class="resistance-control">
+            <label for="total-resistance-select">Total Resistance (R<sub>total</sub>)</label>
+            <select id="total-resistance-select" class="lab-select">
+              <option value="1">1.0 kΩ</option>
+              <option value="5">5.0 kΩ</option>
+              <option value="10" selected>10.0 kΩ</option>
+              <option value="50">50.0 kΩ</option>
+              <option value="100">100.0 kΩ</option>
+            </select>
+          </div>
+          <div class="divider-readout-grid">
+            <div class="divider-cell">
+              <span class="hud-label">R₁ (GND → Wiper)</span>
+              <strong id="readout-r1">0.00 kΩ</strong>
+            </div>
+            <div class="divider-cell">
+              <span class="hud-label">R₂ (Wiper → V<sub>in</sub>)</span>
+              <strong id="readout-r2">10.00 kΩ</strong>
+            </div>
+            <div class="divider-cell">
+              <span class="hud-label">V<sub>out</sub> (Wiper)</span>
+              <strong id="readout-vout">0.0 mV</strong>
+            </div>
+            <div class="divider-cell">
+              <span class="hud-label">V<sub>drop</sub> (Upper)</span>
+              <strong id="readout-vdrop">100.0 mV</strong>
+            </div>
+          </div>
+        </div>
+
         <div id="feedback-log" class="feedback-log" role="status" aria-live="polite">
           System initialized. Adjust the potentiometer to match target potential.
         </div>

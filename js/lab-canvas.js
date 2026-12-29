@@ -28,6 +28,9 @@
         targetVoltage: 42,
         tolerance: 2.5,
         stability: 0,
+        totalResistanceK: 10,
+        r1K: 0,
+        r2K: 10,
         inTolerance: false,
         isLocked: false,
         isotope: "Cs-137",
@@ -410,16 +413,20 @@
       ctx.arc(cx, cy, r - 4, startAngle, valAngle);
       ctx.stroke();
 
-      // Wiper needle
+      // Wiper needle & contact tip
+      const tipX = cx + Math.cos(valAngle) * (r - 12);
+      const tipY = cy + Math.sin(valAngle) * (r - 12);
       ctx.strokeStyle = "#f8fafc";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.lineTo(
-        cx + Math.cos(valAngle) * (r - 12),
-        cy + Math.sin(valAngle) * (r - 12)
-      );
+      ctx.lineTo(tipX, tipY);
       ctx.stroke();
+
+      ctx.fillStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 4, 0, Math.PI * 2);
+      ctx.fill();
 
       // Center cap
       ctx.fillStyle = "#334155";
@@ -427,11 +434,19 @@
       ctx.arc(cx, cy, 8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Readout text
+      // Readout & resistance distribution text
       ctx.fillStyle = "#f8fafc";
       ctx.font = "700 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`${this.state.measuredPotential.toFixed(1)} mV`, cx, cy + r + 24);
+      ctx.fillText(`${this.state.measuredPotential.toFixed(1)} mV`, cx, cy + r + 22);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 10.5px Segoe UI, sans-serif";
+      ctx.fillText(
+        `R1: ${this.state.r1K.toFixed(2)} kΩ  |  R2: ${this.state.r2K.toFixed(2)} kΩ`,
+        cx,
+        cy + r + 38
+      );
     }
 
     drawPerimeterInstruments(ctx) {

@@ -9,11 +9,13 @@
     levels: [],
     currentLevelIndex: 0,
     potentiometerValue: 0,
+    totalResistanceK: 10,
     lockedLevels: new Set(),
     driftPhase: 0,
     lastTickBucket: -1,
     isDraggingDial: false,
     isDraggingCanvasPot: false,
+    isDraggingWiper: false,
     lastDialDeg: null,
     heldKeys: new Set(),
     shiftHeld: false,
@@ -66,6 +68,16 @@
     dom.dialSprite = document.getElementById("dial-sprite");
     dom.dialReadout = document.getElementById("dial-value-display");
     dom.slider = document.getElementById("potentiometer-slider");
+
+    dom.wiperTrack = document.getElementById("wiper-track");
+    dom.wiperFillR1 = document.getElementById("wiper-fill-r1");
+    dom.wiperThumb = document.getElementById("wiper-thumb");
+    dom.wiperRatioText = document.getElementById("wiper-ratio-text");
+    dom.totalResistanceSelect = document.getElementById("total-resistance-select");
+    dom.readoutR1 = document.getElementById("readout-r1");
+    dom.readoutR2 = document.getElementById("readout-r2");
+    dom.readoutVout = document.getElementById("readout-vout");
+    dom.readoutVdrop = document.getElementById("readout-vdrop");
 
     dom.prevBtn = document.getElementById("prev-level-btn");
     dom.nextBtn = document.getElementById("next-level-btn");
@@ -183,6 +195,13 @@
     const angle = -135 + (rounded / MAX_VAL) * 270;
     dom.dialSprite.style.transform = `rotate(${angle}deg)`;
 
+    if (dom.wiperTrack) {
+      dom.wiperFillR1.style.width = `${rounded}%`;
+      dom.wiperThumb.style.left = `${rounded}%`;
+      dom.wiperTrack.setAttribute("aria-valuenow", String(rounded));
+      dom.wiperRatioText.textContent = `${rounded.toFixed(1)}% / ${(100 - rounded).toFixed(1)}%`;
+    }
+
     const bucket = Math.floor(rounded);
     if (playAudio && bucket !== state.lastTickBucket) {
       state.lastTickBucket = bucket;
@@ -220,12 +239,23 @@
     const isLocked = state.lockedLevels.has(level.id);
 
     const stability = clamp(Math.round(100 - (delta / 25) * 100), 0, 100);
+    const ratio = state.potentiometerValue / MAX_VAL;
+    const r1K = state.totalResistanceK * ratio;
+    const r2K = state.totalResistanceK * (1 - ratio);
+    const vDrop = clamp(MAX_VAL - measured, 0, MAX_VAL);
 
     dom.hudCurrent.textContent = `${measured.toFixed(1)} mV`;
     dom.hudDelta.textContent = `Δ ${delta.toFixed(1)} mV`;
     dom.hudStability.textContent = `${stability}%`;
     dom.stabilityFill.style.width = `${stability}%`;
     dom.stabilityFill.style.backgroundColor = inTolerance ? "var(--success)" : level.color;
+
+    if (dom.readoutR1) {
+      dom.readoutR1.textContent = `${r1K.toFixed(2)} kΩ`;
+      dom.readoutR2.textContent = `${r2K.toFixed(2)} kΩ`;
+      dom.readoutVout.textContent = `${measured.toFixed(1)} mV`;
+      dom.readoutVdrop.textContent = `${vDrop.toFixed(1)} mV`;
+    }
 
     if (state.labRenderer) {
       state.labRenderer.updateState({
@@ -234,6 +264,9 @@
         targetVoltage: level.targetVoltage,
         tolerance: level.tolerance,
         stability,
+        totalResistanceK: state.totalResistanceK,
+        r1K,
+        r2K,
         inTolerance,
         isLocked,
         isotope: level.isotope,
@@ -462,7 +495,51 @@
     }, { passive: false });
 
     const isAdjustTarget = (el) =>
-      el === dom.dialContainer || el === dom.labCanvas;
+      el === dom.dialContainer || el === dom.labCanvas || el === dom.wiperTrack;
+
+    if (dom.wiperTrack) {
+      const updateWiperFromClientX = (clientX) => {
+        const rect = dom.wiperTrack.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        setPotentiometerValue(pct);
+      };
+
+      const stopWiperDrag = () => {
+        state.isDraggingWiper = false;
+      };
+
+      dom.wiperTrack.addEventListener("pointerdown", (e) => {
+        state.isDraggingWiper = true;
+        dom.wiperTrack.focus();
+        dom.wiperTrack.setPointerCapture(e.pointerId);
+        updateWiperFromClientX(e.clientX);
+      });
+
+      dom.wiperTrack.addEventListener("pointermove", (e) => {
+        if (!state.isDraggingWiper) return;
+        updateWiperFromClientX(e.clientX);
+      });
+
+      dom.wiperTrack.addEventListener("pointerup", stopWiperDrag);
+      dom.wiperTrack.addEventListener("pointercancel", stopWiperDrag);
+      dom.wiperTrack.addEventListener("lostpointercapture", stopWiperDrag);
+
+      dom.wiperTrack.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const step = e.shiftKey ? 0.1 : 0.5;
+        const dir = e.deltaY < 0 ? 1 : -1;
+        setPotentiometerValue(state.potentiometerValue + dir * step);
+      }, { passive: false });
+    }
+
+    if (dom.totalResistanceSelect) {
+      dom.totalResistanceSelect.addEventListener("change", (e) => {
+        state.totalResistanceK = parseFloat(e.target.value) || 10;
+        renderTelemetry();
+        dom.feedbackLog.textContent = `Potentiometer total resistance set to ${state.totalResistanceK.toFixed(1)} kΩ.`;
+      });
+    }
 
     document.addEventListener("keydown", (e) => {
       state.shiftHeld = e.shiftKey;
@@ -504,6 +581,7 @@
       state.heldKeys.clear();
       stopDialDrag();
       state.isDraggingCanvasPot = false;
+      state.isDraggingWiper = false;
     });
 
     if (dom.labCanvas) {

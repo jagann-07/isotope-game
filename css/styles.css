@@ -640,6 +640,109 @@ input[type="range"] {
   cursor: pointer;
 }
 
+.wiper-section {
+  background: #0b1120;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wiper-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wiper-track {
+  position: relative;
+  height: 22px;
+  background: linear-gradient(90deg, #1e293b 0%, #334155 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+  overflow: visible;
+}
+
+.wiper-track:focus-visible {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+}
+
+.wiper-fill-r1 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.wiper-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 18px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  background: #f8fafc;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.resistance-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.lab-select {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.lab-select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.divider-readout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.divider-cell {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.divider-cell strong {
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
 .feedback-log {
   background: #0b1120;
   border: 1px solid var(--border-subtle);

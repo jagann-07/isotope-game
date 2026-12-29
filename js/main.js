@@ -56,8 +56,7 @@
     dom.levelName = document.getElementById("level-name");
     dom.levelDesc = document.getElementById("level-desc");
     dom.statusBadge = document.getElementById("status-badge");
-    dom.isotopeSprite = document.getElementById("isotope-sprite");
-    dom.stageRing = document.getElementById("stage-ring");
+    dom.labCanvas = document.getElementById("lab-canvas");
 
     dom.dialContainer = document.getElementById("potentiometer-dial");
     dom.dialSprite = document.getElementById("dial-sprite");
@@ -93,6 +92,9 @@
     if (screenName === "game") {
       dom.menuScreen.classList.add("hidden");
       dom.gameScreen.classList.remove("hidden");
+      if (state.labRenderer) {
+        state.labRenderer.resize();
+      }
       renderLevel();
       dom.dialContainer.focus();
     } else {
@@ -197,7 +199,6 @@
 
     dom.levelName.textContent = level.name;
     dom.levelDesc.textContent = level.description;
-    dom.stageRing.style.borderColor = level.color;
 
     dom.prevBtn.disabled = state.currentLevelIndex === 0;
     dom.nextBtn.disabled = state.currentLevelIndex === state.levels.length - 1;
@@ -222,8 +223,19 @@
     dom.stabilityFill.style.width = `${stability}%`;
     dom.stabilityFill.style.backgroundColor = inTolerance ? "var(--success)" : level.color;
 
-    const scale = 0.85 + (stability / 100) * 0.3;
-    dom.isotopeSprite.style.transform = `scale(${scale.toFixed(2)})`;
+    if (state.labRenderer) {
+      state.labRenderer.updateState({
+        potentiometerValue: state.potentiometerValue,
+        measuredPotential: measured,
+        targetVoltage: level.targetVoltage,
+        tolerance: level.tolerance,
+        stability,
+        inTolerance,
+        isLocked,
+        isotope: level.isotope,
+        color: level.color
+      });
+    }
 
     if (isLocked) {
       dom.statusBadge.textContent = "LOCKED";
@@ -454,25 +466,38 @@
     });
   }
 
-  function startDriftLoop() {
-    setInterval(() => {
+  function startAnimationLoop() {
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
       if (state.activeScreen === "game") {
-        state.driftPhase += 0.12;
+        state.driftPhase += dt * 1.2;
         renderTelemetry();
+        if (state.labRenderer) {
+          state.labRenderer.step(dt);
+          state.labRenderer.render();
+        }
       }
-    }, 100);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
 
   async function init() {
     cacheDom();
     state.levels = await global.IsotopeLevels.loadLevels();
+    if (dom.labCanvas && global.LabCanvasRenderer) {
+      state.labRenderer = new global.LabCanvasRenderer(dom.labCanvas);
+    }
     bindMenuEvents();
     bindGameEvents();
     syncAudioUI();
     syncGridUI();
     setPotentiometerValue(0, false);
     renderLevel();
-    startDriftLoop();
+    startAnimationLoop();
     dom.btnPlay.focus();
   }
 

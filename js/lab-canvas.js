@@ -1,0 +1,406 @@
+/**
+ * Responsive HTML5 Canvas renderer for the Isotope Laboratory environment:
+ * - Game boundaries & containment frame
+ * - Cyclotron chamber with orbiting isotope particles
+ * - Twin motors (left & right drive units)
+ * - Central potentiometer & power conduits
+ */
+(function (global) {
+  const WORLD_W = 800;
+  const WORLD_H = 450;
+  const BOUNDS = { left: 28, right: 772, top: 24, bottom: 426 };
+
+  class LabCanvasRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.dpr = Math.min(global.devicePixelRatio || 1, 2);
+      this.width = WORLD_W;
+      this.height = WORLD_H;
+
+      this.time = 0;
+      this.motorAngle = 0;
+      this.state = {
+        potentiometerValue: 0,
+        measuredPotential: 0,
+        targetVoltage: 42,
+        tolerance: 2.5,
+        stability: 0,
+        inTolerance: false,
+        isLocked: false,
+        isotope: "Cs-137",
+        color: "#38bdf8"
+      };
+
+      this.particles = Array.from({ length: 14 }, (_, i) => ({
+        angle: (i / 14) * Math.PI * 2,
+        radius: 26 + (i % 4) * 14,
+        speed: 0.9 + (i % 3) * 0.35,
+        size: 2.2 + (i % 2) * 1.1
+      }));
+
+      this.handleResize = this.resize.bind(this);
+      this.observer = new ResizeObserver(this.handleResize);
+      this.observer.observe(this.canvas.parentElement || this.canvas);
+      this.resize();
+    }
+
+    resize() {
+      const parent = this.canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      this.dpr = Math.min(global.devicePixelRatio || 1, 2);
+      this.width = rect.width;
+      this.height = rect.height;
+      this.canvas.width = Math.round(rect.width * this.dpr);
+      this.canvas.height = Math.round(rect.height * this.dpr);
+    }
+
+    updateState(nextState) {
+      Object.assign(this.state, nextState);
+    }
+
+    step(dt) {
+      this.time += dt;
+      const speedFactor = 0.6 + (this.state.measuredPotential / 100) * 3.2;
+      this.motorAngle += dt * speedFactor * 2.2;
+
+      const particleSpeedBoost = this.state.isLocked
+        ? 1.8
+        : this.state.inTolerance
+          ? 1.4
+          : 0.8 + (this.state.stability / 100) * 0.8;
+
+      for (const p of this.particles) {
+        p.angle = (p.angle + dt * p.speed * particleSpeedBoost) % (Math.PI * 2);
+      }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      ctx.clearRect(0, 0, this.width, this.height);
+
+      // Fit logical 800x450 world cleanly inside responsive canvas
+      const scale = Math.min(this.width / WORLD_W, this.height / WORLD_H);
+      const offsetX = (this.width - WORLD_W * scale) / 2;
+      const offsetY = (this.height - WORLD_H * scale) / 2;
+
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // Clip all rendering strictly to game boundaries
+      ctx.beginPath();
+      ctx.rect(0, 0, WORLD_W, WORLD_H);
+      ctx.clip();
+
+      this.drawLabFloorAndBoundaries(ctx);
+      this.drawConduits(ctx);
+      this.drawCyclotronChamber(ctx, 400, 148);
+      this.drawTwinMotor(ctx, 138, 250, "MOTOR A", 1);
+      this.drawTwinMotor(ctx, 662, 250, "MOTOR B", -1);
+      this.drawCentralPotentiometer(ctx, 400, 326);
+      this.drawPerimeterInstruments(ctx);
+
+      ctx.restore();
+    }
+
+    drawLabFloorAndBoundaries(ctx) {
+      // Subtle floor grid inside boundaries
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      for (let x = BOUNDS.left; x <= BOUNDS.right; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, BOUNDS.top);
+        ctx.lineTo(x, BOUNDS.bottom);
+        ctx.stroke();
+      }
+      for (let y = BOUNDS.top; y <= BOUNDS.bottom; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(BOUNDS.left, y);
+        ctx.lineTo(BOUNDS.right, y);
+        ctx.stroke();
+      }
+
+      // Outer containment boundary frame
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(
+        BOUNDS.left,
+        BOUNDS.top,
+        BOUNDS.right - BOUNDS.left,
+        BOUNDS.bottom - BOUNDS.top
+      );
+
+      // Corner boundary brackets
+      const c = 16;
+      ctx.strokeStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+      ctx.lineWidth = 2.5;
+      const corners = [
+        [BOUNDS.left, BOUNDS.top, 1, 1],
+        [BOUNDS.right, BOUNDS.top, -1, 1],
+        [BOUNDS.left, BOUNDS.bottom, 1, -1],
+        [BOUNDS.right, BOUNDS.bottom, -1, -1]
+      ];
+      for (const [x, y, dx, dy] of corners) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + dy * c);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + dx * c, y);
+        ctx.stroke();
+      }
+    }
+
+    drawConduits(ctx) {
+      const activeColor = this.state.isLocked
+        ? "#4ade80"
+        : this.state.inTolerance
+          ? "#facc15"
+          : this.state.color;
+
+      const paths = [
+        // Left motor to central potentiometer
+        [
+          [194, 268],
+          [285, 268],
+          [325, 326]
+        ],
+        // Right motor to central potentiometer
+        [
+          [606, 268],
+          [515, 268],
+          [475, 326]
+        ],
+        // Central potentiometer up to cyclotron
+        [
+          [400, 266],
+          [400, 224]
+        ]
+      ];
+
+      for (const pts of paths) {
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.stroke();
+
+        ctx.strokeStyle = activeColor;
+        ctx.globalAlpha = 0.45 + 0.35 * Math.sin(this.time * 4);
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    drawCyclotronChamber(ctx, cx, cy) {
+      const radius = 84;
+      const accent = this.state.isLocked ? "#4ade80" : this.state.color;
+
+      // Outer magnetic housing
+      ctx.fillStyle = "#0b1222";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Dual Dee electrodes
+      ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+
+      // Left Dee
+      ctx.beginPath();
+      ctx.arc(cx - 5, cy, radius - 14, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right Dee
+      ctx.beginPath();
+      ctx.arc(cx + 5, cy, radius - 14, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Orbiting isotope particles (clamped strictly inside chamber)
+      for (const p of this.particles) {
+        const clampedR = Math.min(p.radius, radius - 18);
+        const px = cx + Math.cos(p.angle) * clampedR;
+        const py = cy + Math.sin(p.angle) * clampedR;
+
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Central isotope plasma core
+      const pulse = 10 + Math.sin(this.time * 5) * 2;
+      const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, pulse * 2.2);
+      grad.addColorStop(0, "#f8fafc");
+      grad.addColorStop(0.4, accent);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pulse * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chamber label
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`CYCLOTRON CHAMBER // ${this.state.isotope}`, cx, cy - radius - 10);
+    }
+
+    drawTwinMotor(ctx, cx, cy, label, dir) {
+      const r = 48;
+      // Motor casing
+      ctx.fillStyle = "#111827";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(cx - 56, cy - 56, 112, 112, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotor ring
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spinning blades
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(this.motorAngle * dir);
+      ctx.strokeStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(r - 14, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Hub
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Motor label
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, cx, cy + 74);
+    }
+
+    drawCentralPotentiometer(ctx, cx, cy) {
+      const r = 56;
+      const startAngle = Math.PI * 0.75;
+      const endAngle = Math.PI * 2.25;
+      const sweep = endAngle - startAngle;
+
+      // Console base
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Background arc
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 4, startAngle, endAngle);
+      ctx.stroke();
+
+      // Target marker arc
+      const targetRatio = Math.min(1, Math.max(0, this.state.targetVoltage / 100));
+      const targetAngle = startAngle + targetRatio * sweep;
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.7)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 4, targetAngle - 0.06, targetAngle + 0.06);
+      ctx.stroke();
+
+      // Active value arc
+      const valRatio = Math.min(1, Math.max(0, this.state.measuredPotential / 100));
+      const valAngle = startAngle + valRatio * sweep;
+      ctx.strokeStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 4, startAngle, valAngle);
+      ctx.stroke();
+
+      // Wiper needle
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(
+        cx + Math.cos(valAngle) * (r - 12),
+        cy + Math.sin(valAngle) * (r - 12)
+      );
+      ctx.stroke();
+
+      // Center cap
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Readout text
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${this.state.measuredPotential.toFixed(1)} mV`, cx, cy + r + 24);
+    }
+
+    drawPerimeterInstruments(ctx) {
+      // Left & right vertical telemetry meters inside boundaries
+      const bars = [
+        { x: 52, y: 52, h: 120, ratio: this.state.measuredPotential / 100, label: "POT" },
+        { x: 734, y: 52, h: 120, ratio: this.state.stability / 100, label: "STB" }
+      ];
+
+      for (const b of bars) {
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(b.x, b.y, 14, b.h);
+        ctx.strokeRect(b.x, b.y, 14, b.h);
+
+        const fillH = Math.max(0, Math.min(1, b.ratio)) * (b.h - 4);
+        ctx.fillStyle = this.state.isLocked ? "#4ade80" : "#38bdf8";
+        ctx.fillRect(b.x + 2, b.y + b.h - 2 - fillH, 10, fillH);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(b.label, b.x + 7, b.y + b.h + 14);
+      }
+    }
+  }
+
+  global.LabCanvasRenderer = LabCanvasRenderer;
+})(window);
